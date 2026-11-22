@@ -1,0 +1,18 @@
+# Core dependencies installed on the Colab GPU VM (automatically handled by launch_colab_studio.py)
+git+https://github.com/huggingface/diffusers.git
+transformers>=4.57.0
+accelerate
+safetensors
+huggingface_hub
+hf_xet
+hf_transfer
+librosa
+av
+imageio[ffmpeg]
+sentencepiece
+einops
+ftfy
+fastapi
+uvicorn[standard]
+python-multipart
+spandrel

@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MiniMax-H3 视频创作与超分插帧工作台</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #181f2e;
+    --border: #252f44;
+    --border-hi: #3a4a6b;
+    --text: #e8eef8;
+    --muted: #8b9ab8;
+    --accent: #6366f1;
+    --accent-2: #22d3ee;
+    --gold: #f59e0b;
+    --success: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+  }
+  button, input, textarea, select { font-family: inherit; color: inherit; }
+
+  /* Login Overlay */
+  .login-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: radial-gradient(circle at 25% 20%, rgba(99,102,241,0.18), transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(34,211,238,0.12), transparent 45%),
+                var(--bg);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .login-overlay.hidden { display: none; }
+  .login-card {
+    width: 100%; max-width: 440px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 16px; padding: 32px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  .login-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .logo-badge {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+  }
+  .login-card h1 { margin: 0; font-size: 20px; }
+  .login-card p { margin: 6px 0 22px; color: var(--muted); line-height: 1.5; font-size: 13px; }
+  .field-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .input-text {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 14px; font-size: 14px; outline: none;
+    transition: border-color .15s;
+  }
+  .input-text:focus { border-color: var(--accent); }
+  .btn-primary {
+    width: 100%; border: none; border-radius: 10px; padding: 12px 16px;
+    background: linear-gradient(135deg, var(--accent), #4f46e5);
+    color: #fff; font-weight: 600; font-size: 14px; cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn-primary:hover { opacity: 0.94; }
+  .btn-primary:active { transform: scale(0.99); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .login-err { color: var(--danger); font-size: 12px; margin-top: 10px; min-height: 18px; }
+
+  /* App Shell */
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .app.hidden { display: none; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .logo-badge { width: 32px; height: 32px; font-size: 13px; border-radius: 8px; }
+  .brand-title { font-weight: 700; font-size: 15px; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .telemetry { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.green { background: var(--success); box-shadow: 0 0 8px rgba(34,197,94,0.6); }
+  .dot.amber { background: var(--warn); animation: pulse 1.2s infinite; }
+  .dot.red { background: var(--danger); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .btn-sm {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .btn-sm:hover { border-color: var(--border-hi); background: #20293d; }
+  .btn-sm.accent { border-color: var(--accent); background: rgba(99,102,241,0.18); color: #c7d2fe; }
+  .btn-sm.gold { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.16); color: #fde68a; }
+  .btn-sm.success { border-color: rgba(34,197,94,0.45); background: rgba(34,197,94,0.15); color: #86efac; }
+  .btn-sm.danger { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+  .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Workspace Split */
+  .workspace { display: grid; grid-template-columns: 455px 1fr; flex: 1; min-height: 0; }
+  @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; overflow-y: auto; } }
+  .sidebar {
+    background: var(--panel); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .main { overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* Mode Tabs */
+  .mode-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .mode-tab {
+    border: none; background: transparent; color: var(--muted);
+    padding: 8px 6px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .mode-tab.active {
+    background: var(--accent); color: #fff; box-shadow: 0 2px 10px rgba(99,102,241,0.35);
+  }
+
+  /* Section Box */
+  .section {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px;
+  }
+  .section.enhance-box {
+    border-color: rgba(34,211,238,0.32);
+    background: linear-gradient(180deg, rgba(34,211,238,0.06), rgba(99,102,241,0.04));
+  }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .section-title { font-size: 12px; font-weight: 700; color: #cbd5e1; letter-spacing: 0.3px; }
+  .section-hint { font-size: 11px; color: var(--muted); }
+
+  textarea.prompt-box {
+    width: 100%; min-height: 108px; resize: vertical;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.55; outline: none;
+  }
+  textarea.prompt-box:focus { border-color: var(--accent); }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+    border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+
+  /* Uploaders */
+  .kf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dropzone {
+    position: relative; border: 1px dashed var(--border-hi); border-radius: 10px;
+    background: var(--bg); min-height: 104px; padding: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; cursor: pointer; overflow: hidden;
+  }
+  .dropzone:hover { border-color: var(--accent); }
+  .dropzone img { max-width: 100%; max-height: 104px; border-radius: 6px; object-fit: cover; }
+  .dropzone .dz-clear {
+    position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+    border-radius: 50%; border: none; background: rgba(0,0,0,0.75); color: #fff;
+    cursor: pointer; font-size: 12px; line-height: 22px; padding: 0;
+  }
+  .ref-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .ref-list { display: flex; flex-direction: column; gap: 6px; }
+  .ref-item {
+    display: flex; align-items: center; gap: 8px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px;
+  }
+  .ref-tag {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+    background: rgba(99,102,241,0.22); color: #c7d2fe; cursor: pointer; white-space: nowrap;
+  }
+  .ref-tag.video { background: rgba(34,211,238,0.18); color: #67e8f9; }
+  .ref-tag.audio { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .ref-name { flex: 1; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Option Grids */
+  .seg-grid { display: grid; gap: 6px; }
+  .seg-2 { grid-template-columns: repeat(2, 1fr); }
+  .seg-3 { grid-template-columns: repeat(3, 1fr); }
+  .seg-4 { grid-template-columns: repeat(4, 1fr); }
+  .seg-5 { grid-template-columns: repeat(5, 1fr); }
+  .seg-6 { grid-template-columns: repeat(3, 1fr); }
+  .opt-btn {
+    border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+    border-radius: 8px; padding: 7px 5px; font-size: 12px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: all .15s;
+  }
+  .opt-btn:hover { border-color: var(--border-hi); color: var(--text); }
+  .opt-btn.active { border-color: var(--accent); background: rgba(99,102,241,0.18); color: #fff; }
+  .opt-btn.cyan.active { border-color: var(--accent-2); background: rgba(34,211,238,0.16); color: #ecfeff; }
+  .opt-sub { font-size: 10px; opacity: 0.78; }
+  .ratio-box { border: 1.5px solid currentColor; border-radius: 2px; margin-bottom: 2px; }
+
+  .inline-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .inline-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .inline-row input[type="number"], .select-box {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 8px; font-size: 12px; outline: none;
+  }
+  .select-box { width: 100%; }
+
+  /* Gallery & Jobs */
+  .gallery-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 16px; }
+  .job-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .job-card.enhanced { border-color: rgba(34,211,238,0.38); }
+  .job-media {
+    position: relative; background: #06080c; aspect-ratio: 16 / 9;
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    padding: 16px; text-align: center;
+  }
+  .job-media video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .progress-wrap { width: 84%; max-width: 300px; }
+  .progress-bar { height: 7px; border-radius: 99px; background: #1e293b; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .3s ease; }
+  .job-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .job-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 5px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.ok { color: #86efac; border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.12); }
+  .badge.run { color: #93c5fd; border-color: rgba(99,102,241,0.45); background: rgba(99,102,241,0.16); }
+  .badge.uhd { color: #67e8f9; border-color: rgba(34,211,238,0.45); background: rgba(34,211,238,0.14); font-weight: 700; }
+  .badge.err { color: #fca5a5; border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.14); }
+  .job-prompt {
+    font-size: 12px; color: #cbd5e1; line-height: 1.5;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .job-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+  .empty-state {
+    border: 1px dashed var(--border); border-radius: 14px; padding: 56px 24px;
+    text-align: center; color: var(--muted);
+  }
+
+  /* Enhance Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 1500;
+    background: rgba(5, 8, 14, 0.72); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-card {
+    width: 100%; max-width: 480px; background: var(--panel);
+    border: 1px solid var(--border-hi); border-radius: 16px; padding: 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 14px;
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h3 { margin: 0; font-size: 16px; }
+  .modal-foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 2000;
+    background: var(--panel-2); border: 1px solid var(--border-hi);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45); display: none;
+  }
+  .toast.show { display: block; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Login Gate -->
+<div id="loginOverlay" class="login-overlay">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-badge">H3</div>
+      <div><h1>MiniMax-H3 视频创作工作台</h1></div>
+    </div>
+    <p>请输入本次 Colab 会话生成的临时随机令牌（TOKEN）以解锁工作台与 4K/60FPS 超分插帧引擎。</p>
+    <label class="field-label" for="tokenInput">临时访问令牌 (TOKEN)</label>
+    <input id="tokenInput" class="input-text" type="password" placeholder="粘贴本次会话随机 TOKEN..." autocomplete="off" />
+    <div style="height: 14px;"></div>
+    <button id="loginBtn" class="btn-primary">登录工作台</button>
+    <div id="loginErr" class="login-err"></div>
+  </div>
+</div>
+
+<!-- Enhance / 2nd-Pass Modal -->
+<div id="enhanceModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>✨ 二采超分 & 高帧率插帧</h3>
+      <button class="btn-sm" id="closeEnhanceModal">×</button>
+    </div>
+    <div class="section-hint" id="enhanceSourceDesc">目标视频：--</div>
+
+    <div>
+      <span class="field-label">目标画质（保持比例自动对齐）</span>
+      <div class="seg-grid seg-4">
+        <button class="opt-btn cyan" data-mres="native"><span>原画质</span><span class="opt-sub">不超分</span></button>
+        <button class="opt-btn cyan" data-mres="1080p"><span>1080P</span><span class="opt-sub">FHD</span></button>
+        <button class="opt-btn cyan" data-mres="1440p"><span>1440P</span><span class="opt-sub">2K</span></button>
+        <button class="opt-btn cyan active" data-mres="2160p"><span>2160P</span><span class="opt-sub">4K</span></button>
+      </div>
+    </div>
+
+    <div>
+      <span class="field-label">目标帧率（AI 任意时间步光流插帧）</span>
+      <div class="seg-grid seg-4">
+        <button class="opt-btn cyan" data-mfps="24"><span>24 FPS</span><span class="opt-sub">原帧率</span></button>
+        <button class="opt-btn cyan" data-mfps="30"><span>30 FPS</span><span class="opt-sub">标准流畅</span></button>
+        <button class="opt-btn cyan" data-mfps="50"><span>50 FPS</span><span class="opt-sub">广电高帧</span></button>
+        <button class="opt-btn cyan active" data-mfps="60"><span>60 FPS</span><span class="opt-sub">丝滑满帧</span></button>
+      </div>
+    </div>
+
+    <div class="seg-grid seg-2">
+      <div>
+        <span class="field-label">超分引擎</span>
+        <select id="modalSrModel" class="select-box">
+          <option value="realesrgan_anime">Real-ESRGAN anime6B（动漫/二次元首选）</option>
+          <option value="realesrgan_x2">Real-ESRGAN x2plus（写实柔和 2×）</option>
+          <option value="realesrgan_x4">Real-ESRGAN x4plus（写实影视 4×）</option>
+          <option value="lanczos">Lanczos 快速锐化（无 AI 超分）</option>
+        </select>
+      </div>
+      <div>
+        <span class="field-label">插帧引擎</span>
+        <select id="modalVfiModel" class="select-box">
+          <option value="rife">RIFE v4.25 AI 深度光流（推荐）</option>
+          <option value="ffmpeg_mci">FFmpeg MCI 传统光流</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-hint">注：原视频将完整保留，增强后的新视频保留原始 32 kHz 立体声音轨并作为独立卡片出现在画廊中。</div>
+    <div class="modal-foot">
+      <button class="btn-sm" id="cancelEnhanceBtn">取消</button>
+      <button class="btn-primary" id="confirmEnhanceBtn" style="width:auto; padding:9px 20px;">开始二采增强</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="app" class="app hidden">
+  <header>
+    <div class="brand">
+      <div class="logo-badge">H3</div>
+      <div>
+        <div class="brand-title">MiniMax-H3 Studio · 4K/60FPS</div>
+        <div class="brand-sub" id="modelStatusSub">原生音视频生成 + RIFE v4.25 + Real-ESRGAN 超分插帧</div>
+      </div>
+    </div>
+    <div class="telemetry">
+      <span class="pill"><span id="modelDot" class="dot"></span><span id="modelBadge">模型检查中...</span></span>
+      <span class="pill" id="gpuPill">GPU: --</span>
+      <span class="pill" id="ramPill">RAM: --</span>
+      <span class="pill" id="diskPill">磁盘: --</span>
+      <span class="pill"><span id="driveDot" class="dot"></span><span id="driveBadge">Drive: --</span></span>
+      <button class="btn-sm" id="preloadFlBtn" title="切换到文生视频/首尾帧模型">切至 FL2VA</button>
+      <button class="btn-sm" id="preloadRefBtn" title="切换到全能参考/视频编辑模型">切至 Ref2VA</button>
+      <button class="btn-sm danger" id="logoutBtn">退出</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Controls -->
+    <aside class="sidebar">
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="t2va">文生视频</button>
+        <button class="mode-tab" data-mode="fl2va">首尾帧 / 关键帧</button>
+        <button class="mode-tab" data-mode="ref2va">视频参考 / 编辑</button>
+      </div>
+
+      <!-- FL2VA Keyframe Section -->
+      <div id="fl2vaSection" class="section hidden">
+        <div class="section-head">
+          <span class="section-title">首尾帧 / 关键帧图像</span>
+          <span class="section-hint">支持仅首帧、仅尾帧或首尾双帧</span>
+        </div>
+        <div class="kf-grid">
+          <div class="dropzone" id="firstFrameZone">
+            <input type="file" id="firstFrameInput" accept="image/*" class="hidden" />
+            <div id="firstFrameContent"><div style="font-size:20px;">+</div><div class="section-hint">上传首帧图片</div></div>
+          </div>
+          <div class="dropzone" id="lastFrameZone">
+            <input type="file" id="lastFrameInput" accept="image/*" class="hidden" />
+            <div id="lastFrameContent"><div style="font-size:20px;">+</div><div class="section-hint">上传尾帧（可选）</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ref2VA Omni-Reference & Video Editing Section -->
+      <div id="ref2vaSection" class="section hidden">
+        <div class="section-head">
+          <span class="section-title">多模态参考 & 源视频编辑</span>
+          <span class="section-hint">点击编号可插入提示词</span>
+        </div>
+        <div class="ref-actions">
+          <button class="btn-sm" id="addImgRefBtn">+ 图片参考</button>
+          <button class="btn-sm" id="addVidRefBtn">+ 视频参考/编辑</button>
+          <button class="btn-sm" id="addAudRefBtn">+ 音频参考</button>
+        </div>
+        <input type="file" id="refImgInput" accept="image/*" class="hidden" />
+        <input type="file" id="refVidInput" accept="video/*" class="hidden" />
+        <input type="file" id="refAudInput" accept="audio/*" class="hidden" />
+        <div id="refList" class="ref-list">
+          <div class="section-hint" style="text-align:center; padding:10px 0;">
+            暂无参考素材。做视频编辑请点「+ 视频参考/编辑」上传源视频（或从右侧成品点「以此视频继续编辑」）。
+          </div>
+        </div>
+      </div>
+
+      <!-- Prompt Section -->
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">视频与音效提示词</span>
+          <span class="section-hint" id="promptLen">0 字</span>
+        </div>
+        <textarea id="promptInput" class="prompt-box" placeholder="描述镜头运动、主体外观、动作变化、光影氛围，以及环境音效/配乐或人物对白（支持中英文）..."></textarea>
+        <div class="chip-row">
+          <button class="chip" data-insert="\noverall_soundscape: ">+ 环境音效段</button>
+          <button class="chip" data-insert="\nnon_diegetic_music: ">+ 背景配乐段</button>
+          <button class="chip" data-insert=" <d>[Chinese] 你好，欢迎来到璃月。 </d>">+ 中文对白</button>
+          <button class="chip" id="fillDemoPrompt">填入胡桃示例</button>
+        </div>
+      </div>
+
+      <!-- Base Generation Quality -->
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">一采原生画质 & 扩散步数</span>
+          <span class="section-hint" id="resPxLabel">1344 × 768</span>
+        </div>
+        <div class="seg-grid seg-2" style="margin-bottom:8px;">
+          <button class="opt-btn active" data-res="768p"><span>768p 原生最高</span><span class="opt-sub">底片细节最足</span></button>
+          <button class="opt-btn" data-res="480p"><span>480p 快速草稿</span><span class="opt-sub">约 2.5× 更快抽卡</span></button>
+        </div>
+        <div class="seg-grid seg-3">
+          <button class="opt-btn" data-quality="fast" data-steps="25"><span>快速预览</span><span class="opt-sub">25 步</span></button>
+          <button class="opt-btn" data-quality="balanced" data-steps="35"><span>标准均衡</span><span class="opt-sub">35 步</span></button>
+          <button class="opt-btn active" data-quality="hd" data-steps="50"><span>原生高清</span><span class="opt-sub">50 步</span></button>
+        </div>
+        <div class="inline-row">
+          <span class="section-hint" style="white-space:nowrap;">步数微调</span>
+          <input type="range" id="stepsRange" min="15" max="60" value="50" />
+          <span id="stepsVal" style="width:36px; text-align:right; font-weight:700;">50</span>
+        </div>
+      </div>
+
+      <!-- Post-Processing: Upscale & Frame Interpolation -->
+      <div class="section enhance-box">
+        <div class="section-head">
+          <span class="section-title" style="color:#67e8f9;">✨ 生成后自动二采：AI 超分 & 插帧</span>
+          <span class="section-hint" id="postSummaryLabel">直出原生</span>
+        </div>
+        <div class="seg-grid seg-4" style="margin-bottom:8px;">
+          <button class="opt-btn cyan active" data-postres="native"><span>原生</span><span class="opt-sub">不超分</span></button>
+          <button class="opt-btn cyan" data-postres="1080p"><span>1080P</span><span class="opt-sub">FHD</span></button>
+          <button class="opt-btn cyan" data-postres="1440p"><span>1440P</span><span class="opt-sub">2K</span></button>
+          <button class="opt-btn cyan" data-postres="2160p"><span>2160P</span><span class="opt-sub">4K</span></button>
+        </div>
+        <div class="seg-grid seg-4" style="margin-bottom:8px;">
+          <button class="opt-btn cyan active" data-postfps="24"><span>24 FPS</span><span class="opt-sub">原生</span></button>
+          <button class="opt-btn cyan" data-postfps="30"><span>30 FPS</span><span class="opt-sub">标准</span></button>
+          <button class="opt-btn cyan" data-postfps="50"><span>50 FPS</span><span class="opt-sub">广电</span></button>
+          <button class="opt-btn cyan" data-postfps="60"><span>60 FPS</span><span class="opt-sub">丝滑</span></button>
+        </div>
+        <div class="seg-grid seg-2">
+          <select id="srModelSelect" class="select-box" title="超分模型">
+            <option value="realesrgan_anime">超分: Real-ESRGAN 动漫6B</option>
+            <option value="realesrgan_x2">超分: Real-ESRGAN 写实x2</option>
+            <option value="realesrgan_x4">超分: Real-ESRGAN 写实x4</option>
+            <option value="lanczos">超分: Lanczos 快速锐化</option>
+          </select>
+          <select id="vfiModelSelect" class="select-box" title="插帧引擎">
+            <option value="rife">插帧: RIFE v4.25 AI光流</option>
+            <option value="ffmpeg_mci">插帧: FFmpeg 传统光流</option>
+          </select>
+        </div>
+        <div class="section-hint" style="margin-top:6px;">
+          提示：多抽挑卡时建议先「原生 24FPS」直出，选中最满意的卡片再点右侧「✨ 二采超分/插帧」出 4K/60FPS 最省时！
+        </div>
+      </div>
+
+      <!-- Aspect Ratio -->
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">画幅比例</span>
+          <span class="section-hint">自动保持比例超分</span>
+        </div>
+        <div class="seg-grid seg-6" id="aspectGrid">
+          <button class="opt-btn active" data-aspect="16:9"><div class="ratio-box" style="width:24px;height:14px;"></div><span>16:9</span><span class="opt-sub">横屏</span></button>
+          <button class="opt-btn" data-aspect="9:16"><div class="ratio-box" style="width:13px;height:22px;"></div><span>9:16</span><span class="opt-sub">竖屏</span></button>
+          <button class="opt-btn" data-aspect="1:1"><div class="ratio-box" style="width:16px;height:16px;"></div><span>1:1</span><span class="opt-sub">方形</span></button>
+          <button class="opt-btn" data-aspect="4:3"><div class="ratio-box" style="width:20px;height:15px;"></div><span>4:3</span><span class="opt-sub">经典</span></button>
+          <button class="opt-btn" data-aspect="3:4"><div class="ratio-box" style="width:15px;height:20px;"></div><span>3:4</span><span class="opt-sub">海报</span></button>
+          <button class="opt-btn" data-aspect="21:9"><div class="ratio-box" style="width:28px;height:12px;"></div><span>21:9</span><span class="opt-sub">电影</span></button>
+        </div>
+      </div>
+
+      <!-- Duration -->
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">视频时长</span>
+          <span class="section-hint" id="framesHint">124 帧 (~5.2s)</span>
+        </div>
+        <div class="seg-grid seg-5">
+          <button class="opt-btn active" data-dur="5s" data-frames="124"><span>5s</span><span class="opt-sub">124帧</span></button>
+          <button class="opt-btn" data-dur="7s" data-frames="175"><span>7s</span><span class="opt-sub">175帧</span></button>
+          <button class="opt-btn" data-dur="10s" data-frames="243"><span>10s</span><span class="opt-sub">243帧</span></button>
+          <button class="opt-btn" data-dur="12s" data-frames="294"><span>12s</span><span class="opt-sub">294帧</span></button>
+          <button class="opt-btn" data-dur="15s" data-frames="362"><span>15s</span><span class="opt-sub">362帧</span></button>
+        </div>
+      </div>
+
+      <!-- Gacha Count & Seed -->
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">同配置一次性“抽卡”数量 & 种子</span>
+          <span class="section-hint">单卡排队依次出片</span>
+        </div>
+        <div class="seg-grid" style="grid-template-columns: repeat(4, 1fr) 72px;">
+          <button class="opt-btn active" data-gacha="1"><span>1 抽</span></button>
+          <button class="opt-btn" data-gacha="2"><span>2 抽</span></button>
+          <button class="opt-btn" data-gacha="3"><span>3 抽</span></button>
+          <button class="opt-btn" data-gacha="4"><span>4 抽</span></button>
+          <input id="gachaCustom" type="number" min="1" max="8" value="1" title="自定义抽卡数 (1-8)" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center;font-size:12px;" />
+        </div>
+        <div class="inline-row">
+          <span class="section-hint" style="white-space:nowrap;">随机种子</span>
+          <input id="seedInput" type="number" value="-1" placeholder="-1 为随机" style="flex:1;" />
+          <button class="btn-sm" id="randSeedBtn">随机 (-1)</button>
+        </div>
+      </div>
+
+      <button id="generateBtn" class="btn-primary" style="padding:14px; font-size:14px;">
+        开始生成
+      </button>
+    </aside>
+
+    <!-- Right Queue & Gallery -->
+    <main class="main">
+      <div class="gallery-head">
+        <div>
+          <h2 style="margin:0; font-size:17px;">生成队列与作品画廊</h2>
+          <div class="section-hint" id="queueSummary">当前无排队任务</div>
+        </div>
+        <div class="filter-pills">
+          <input type="file" id="extEnhanceInput" accept="video/*" class="hidden" />
+          <button class="btn-sm gold" id="extEnhanceBtn">📤 上传外部视频做超分/插帧</button>
+          <button class="btn-sm accent" data-filter="all">全部</button>
+          <button class="btn-sm" data-filter="active">进行中</button>
+          <button class="btn-sm" data-filter="completed">已完成</button>
+        </div>
+      </div>
+      <div id="gallery" class="gallery-grid"></div>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const RES_TABLE = {
+  "768p": { "16:9":[1344,768], "9:16":[768,1344], "1:1":[992,992], "4:3":[1152,864], "3:4":[864,1152], "21:9":[1472,640] },
+  "480p": { "16:9":[864,480], "9:16":[480,864], "1:1":[640,640], "4:3":[768,576], "3:4":[576,768], "21:9":[1024,448] }
+};
+
+const state = {
+  authenticated: false,
+  mode: "t2va",
+  resolution: "768p",
+  aspect: "16:9",
+  duration: "5s",
+  quality: "hd",
+  steps: 50,
+  numSamples: 1,
+  postRes: "native",
+  postFps: 24,
+  firstFrame: null,
+  lastFrame: null,
+  references: [],
+  filter: "all",
+  driveMounted: false,
+  jobs: [],
+  pollTimer: null,
+  modalTarget: null, // { type: "job"|"asset", id, label }
+  modalRes: "2160p",
+  modalFps: 60
+};
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, ms = 3200) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+async function apiFetch(url, opts = {}) {
+  const res = await fetch(url, { credentials: "same-origin", ...opts });
+  if (res.status === 401) {
+    setAuth(false);
+    throw new Error("登录状态已过期，请重新输入临时 TOKEN");
+  }
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+function setAuth(ok) {
+  state.authenticated = ok;
+  $("loginOverlay").classList.toggle("hidden", ok);
+  $("app").classList.toggle("hidden", !ok);
+  if (ok) {
+    refreshAll();
+    if (!state.pollTimer) state.pollTimer = setInterval(refreshAll, 2500);
+  } else {
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+  }
+}
+
+async function doLogin(token) {
+  $("loginErr").textContent = "";
+  $("loginBtn").disabled = true;
+  try {
+    await apiFetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token })
+    });
+    setAuth(true);
+    showToast("令牌验证通过，欢迎回到 MiniMax-H3 工作台");
+  } catch (e) {
+    $("loginErr").textContent = e.message;
+  } finally {
+    $("loginBtn").disabled = false;
+  }
+}
+
+async function bootAuth() {
+  const params = new URLSearchParams(window.location.search);
+  const urlToken = params.get("token");
+  if (urlToken) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    $("tokenInput").value = urlToken;
+    await doLogin(urlToken);
+    return;
+  }
+  try {
+    const res = await fetch("/api/auth/status", { credentials: "same-origin" });
+    const data = await res.json();
+    setAuth(Boolean(data.authenticated));
+  } catch {
+    setAuth(false);
+  }
+}
+
+$("loginBtn").onclick = () => doLogin($("tokenInput").value.trim());
+$("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+$("logoutBtn").onclick = async () => {
+  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+  $("tokenInput").value = "";
+  setAuth(false);
+};
+
+/* Mode & Form Sync */
+function updateGenerateLabel() {
+  const [w, h] = RES_TABLE[state.resolution][state.aspect];
+  $("resPxLabel").textContent = `${w} × ${h}`;
+  const outResTxt = state.postRes === "native" ? state.resolution : state.postRes.toUpperCase();
+  const postHint = (state.postRes === "native" && state.postFps === 24)
+    ? "直出原生 24FPS"
+    : `自动二采 → ${outResTxt} @ ${state.postFps}FPS`;
+  $("postSummaryLabel").textContent = postHint;
+
+  const modeMap = { t2va: "文生视频", fl2va: "首尾帧", ref2va: "参考/编辑" };
+  $("generateBtn").textContent =
+    `开始生成（${modeMap[state.mode]} · 抽 ${state.numSamples} 卡 · ${outResTxt} · ${state.postFps}FPS · ${state.duration}）`;
+}
+
+document.querySelectorAll(".mode-tab").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll(".mode-tab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.mode = btn.dataset.mode;
+    $("fl2vaSection").classList.toggle("hidden", state.mode !== "fl2va");
+    $("ref2vaSection").classList.toggle("hidden", state.mode !== "ref2va");
+    updateGenerateLabel();
+  };
+});
+
+document.querySelectorAll("[data-res]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-res]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.resolution = btn.dataset.res;
+    updateGenerateLabel();
+  };
+});
+
+document.querySelectorAll("[data-quality]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-quality]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.quality = btn.dataset.quality;
+    state.steps = Number(btn.dataset.steps);
+    $("stepsRange").value = state.steps;
+    $("stepsVal").textContent = state.steps;
+    updateGenerateLabel();
+  };
+});
+
+$("stepsRange").oninput = (e) => {
+  state.steps = Number(e.target.value);
+  $("stepsVal").textContent = state.steps;
+  updateGenerateLabel();
+};
+
+document.querySelectorAll("[data-postres]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-postres]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.postRes = btn.dataset.postres;
+    updateGenerateLabel();
+  };
+});
+
+document.querySelectorAll("[data-postfps]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-postfps]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.postFps = Number(btn.dataset.postfps);
+    updateGenerateLabel();
+  };
+});
+
+document.querySelectorAll("[data-aspect]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-aspect]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.aspect = btn.dataset.aspect;
+    updateGenerateLabel();
+  };
+});
+
+document.querySelectorAll("[data-dur]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-dur]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.duration = btn.dataset.dur;
+    $("framesHint").textContent = `${btn.dataset.frames} 帧`;
+    updateGenerateLabel();
+  };
+});
+
+document.querySelectorAll("[data-gacha]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-gacha]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.numSamples = Number(btn.dataset.gacha);
+    $("gachaCustom").value = state.numSamples;
+    updateGenerateLabel();
+  };
+});
+
+$("gachaCustom").oninput = (e) => {
+  const v = Math.max(1, Math.min(8, Number(e.target.value) || 1));
+  state.numSamples = v;
+  document.querySelectorAll("[data-gacha]").forEach((b) => b.classList.toggle("active", Number(b.dataset.gacha) === v));
+  updateGenerateLabel();
+};
+
+$("randSeedBtn").onclick = () => { $("seedInput").value = -1; };
+$("promptInput").oninput = () => { $("promptLen").textContent = `${$("promptInput").value.length} 字`; };
+
+document.querySelectorAll("[data-insert]").forEach((btn) => {
+  btn.onclick = () => {
+    const ta = $("promptInput");
+    const ins = btn.dataset.insert.replace(/\\n/g, "\n");
+    const s = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, s) + ins + ta.value.slice(s);
+    ta.focus();
+    ta.dispatchEvent(new Event("input"));
+  };
+});
+
+$("fillDemoPrompt").onclick = () => {
+  $("promptInput").value =
+    "Anime cinematic medium shot in the vibrant cel-shaded style of Genshin Impact, slowly pushing in on a bright sunny afternoon in a Liyue terrace garden. Hu Tao holds a traditional painted crimson-and-ivory oil-paper umbrella as golden sunlight glows through the oiled paper, gently admiring blooming crimson Silk Flowers swaying in the warm breeze with drifting petals.\noverall_soundscape: gentle spring breeze rustling flower petals, soft distant birdsong.\nnon_diegetic_music: light peaceful Liyue-style guzheng and bamboo flute melody.";
+  $("promptInput").dispatchEvent(new Event("input"));
+};
+
+/* Upload Helpers */
+async function uploadFile(file, kind) {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("kind", kind);
+  showToast(`正在上传 ${file.name}...`);
+  const res = await apiFetch("/api/upload", { method: "POST", body: fd });
+  showToast(`上传成功：${res.filename}`);
+  return res;
+}
+
+function renderKeyframe(slot) {
+  const asset = slot === "first" ? state.firstFrame : state.lastFrame;
+  const box = $(slot === "first" ? "firstFrameContent" : "lastFrameContent");
+  const zone = $(slot === "first" ? "firstFrameZone" : "lastFrameZone");
+  const oldBtn = zone.querySelector(".dz-clear");
+  if (oldBtn) oldBtn.remove();
+  if (!asset) {
+    box.innerHTML = `<div style="font-size:20px;">+</div><div class="section-hint">${slot === "first" ? "上传首帧图片" : "上传尾帧（可选）"}</div>`;
+    return;
+  }
+  box.innerHTML = `<img src="${asset.preview_url}" alt="frame" /><div class="section-hint" style="margin-top:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${asset.filename}</div>`;
+  const clr = document.createElement("button");
+  clr.className = "dz-clear";
+  clr.textContent = "×";
+  clr.onclick = (e) => {
+    e.stopPropagation();
+    if (slot === "first") state.firstFrame = null; else state.lastFrame = null;
+    renderKeyframe(slot);
+  };
+  zone.appendChild(clr);
+}
+
+$("firstFrameZone").onclick = () => $("firstFrameInput").click();
+$("lastFrameZone").onclick = () => $("lastFrameInput").click();
+$("firstFrameInput").onchange = async (e) => {
+  if (!e.target.files[0]) return;
+  try { state.firstFrame = await uploadFile(e.target.files[0], "image"); renderKeyframe("first"); }
+  catch (err) { showToast(err.message); }
+  e.target.value = "";
+};
+$("lastFrameInput").onchange = async (e) => {
+  if (!e.target.files[0]) return;
+  try { state.lastFrame = await uploadFile(e.target.files[0], "image"); renderKeyframe("last"); }
+  catch (err) { showToast(err.message); }
+  e.target.value = "";
+};
+
+/* Reference List Management */
+function renderReferences() {
+  const list = $("refList");
+  if (!state.references.length) {
+    list.innerHTML = `<div class="section-hint" style="text-align:center; padding:10px 0;">暂无参考素材。做视频编辑请点「+ 视频参考/编辑」上传源视频（或从右侧成品点「以此视频继续编辑」）。</div>`;
+    return;
+  }
+  let imgN = 0, vidN = 0, audN = 0;
+  list.innerHTML = "";
+  state.references.forEach((ref, idx) => {
+    let tag = "";
+    if (ref.kind === "image") tag = `<Picture ${++imgN}>`;
+    else if (ref.kind === "video") tag = `<Video ${++vidN}>`;
+    else tag = `<Audio ${++audN}>`;
+
+    const row = document.createElement("div");
+    row.className = "ref-item";
+    row.innerHTML = `
+      <span class="ref-tag ${ref.kind}" title="点击插入到提示词">${tag.replace(/</g,"&lt;")}</span>
+      <span class="ref-name" title="${ref.filename}">${ref.filename}</span>
+      <button class="btn-sm" data-act="up" ${idx===0?"disabled":""}>↑</button>
+      <button class="btn-sm" data-act="down" ${idx===state.references.length-1?"disabled":""}>↓</button>
+      <button class="btn-sm danger" data-act="del">×</button>
+    `;
+    row.querySelector(".ref-tag").onclick = () => {
+      const ta = $("promptInput");
+      ta.value += (ta.value && !ta.value.endsWith(" ") ? " " : "") + tag + " ";
+      ta.focus(); ta.dispatchEvent(new Event("input"));
+    };
+    row.querySelector('[data-act="up"]').onclick = () => {
+      [state.references[idx-1], state.references[idx]] = [state.references[idx], state.references[idx-1]];
+      renderReferences();
+    };
+    row.querySelector('[data-act="down"]').onclick = () => {
+      [state.references[idx+1], state.references[idx]] = [state.references[idx], state.references[idx+1]];
+      renderReferences();
+    };
+    row.querySelector('[data-act="del"]').onclick = () => {
+      state.references.splice(idx, 1);
+      renderReferences();
+    };
+    list.appendChild(row);
+  });
+}
+
+$("addImgRefBtn").onclick = () => $("refImgInput").click();
+$("addVidRefBtn").onclick = () => $("refVidInput").click();
+$("addAudRefBtn").onclick = () => $("refAudInput").click();
+for (const [inputId, kind] of [["refImgInput","image"],["refVidInput","video"],["refAudInput","audio"]]) {
+  $(inputId).onchange = async (e) => {
+    if (!e.target.files[0]) return;
+    try {
+      const asset = await uploadFile(e.target.files[0], kind);
+      state.references.push(asset);
+      renderReferences();
+    } catch (err) { showToast(err.message); }
+    e.target.value = "";
+  };
+}
+
+/* Enhance Modal Controls */
+function openEnhanceModal(target) {
+  state.modalTarget = target;
+  $("enhanceSourceDesc").textContent = `源视频：${target.label}`;
+  $("enhanceModal").classList.remove("hidden");
+}
+function closeEnhanceModal() {
+  $("enhanceModal").classList.add("hidden");
+  state.modalTarget = null;
+}
+$("closeEnhanceModal").onclick = closeEnhanceModal;
+$("cancelEnhanceBtn").onclick = closeEnhanceModal;
+
+document.querySelectorAll("[data-mres]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-mres]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.modalRes = btn.dataset.mres;
+  };
+});
+document.querySelectorAll("[data-mfps]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-mfps]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.modalFps = Number(btn.dataset.mfps);
+  };
+});
+
+$("confirmEnhanceBtn").onclick = async () => {
+  if (!state.modalTarget) return;
+  const payload = {
+    source_job_id: state.modalTarget.type === "job" ? state.modalTarget.id : null,
+    source_asset_id: state.modalTarget.type === "asset" ? state.modalTarget.id : null,
+    post_res: state.modalRes,
+    post_fps: state.modalFps,
+    sr_model: $("modalSrModel").value,
+    vfi_model: $("modalVfiModel").value
+  };
+  $("confirmEnhanceBtn").disabled = true;
+  try {
+    await apiFetch("/api/enhance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    showToast(`已提交二采增强任务（${state.modalRes.toUpperCase()} @ ${state.modalFps}FPS）`);
+    closeEnhanceModal();
+    await refreshAll();
+  } catch (e) {
+    showToast(`提交失败：${e.message}`, 4500);
+  } finally {
+    $("confirmEnhanceBtn").disabled = false;
+  }
+};
+
+/* Upload External Video for Enhancement */
+$("extEnhanceBtn").onclick = () => $("extEnhanceInput").click();
+$("extEnhanceInput").onchange = async (e) => {
+  if (!e.target.files[0]) return;
+  try {
+    const asset = await uploadFile(e.target.files[0], "video");
+    openEnhanceModal({ type: "asset", id: asset.id, label: asset.filename });
+  } catch (err) { showToast(err.message); }
+  e.target.value = "";
+};
+
+/* Model Switch Buttons */
+async function triggerModelSwitch(family) {
+  try {
+    const res = await apiFetch("/api/model/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ family })
+    });
+    showToast(res.message || `正在切换到 ${family}`);
+    refreshAll();
+  } catch (e) { showToast(e.message); }
+}
+$("preloadFlBtn").onclick = () => triggerModelSwitch("fl2va");
+$("preloadRefBtn").onclick = () => triggerModelSwitch("ref2va");
+
+/* Submit Generation Batch */
+$("generateBtn").onclick = async () => {
+  const prompt = $("promptInput").value.trim();
+  if (!prompt) { showToast("请先输入视频提示词"); return; }
+
+  const payload = {
+    mode: state.mode,
+    prompt,
+    resolution: state.resolution,
+    aspect_ratio: state.aspect,
+    duration: state.duration,
+    quality: state.quality,
+    custom_steps: state.steps,
+    num_samples: state.numSamples,
+    seed: Number($("seedInput").value),
+    first_frame_id: state.mode === "fl2va" && state.firstFrame ? state.firstFrame.id : null,
+    last_frame_id: state.mode === "fl2va" && state.lastFrame ? state.lastFrame.id : null,
+    reference_ids: state.mode === "ref2va" ? state.references.map((r) => r.id) : [],
+    post_res: state.postRes,
+    post_fps: state.postFps,
+    sr_model: $("srModelSelect").value,
+    vfi_model: $("vfiModelSelect").value
+  };
+
+  $("generateBtn").disabled = true;
+  try {
+    const res = await apiFetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    showToast(`已提交批次 ${res.batch_id}（共 ${res.count} 抽）进入生成队列`);
+    await refreshAll();
+  } catch (e) {
+    showToast(`提交失败：${e.message}`, 4500);
+  } finally {
+    $("generateBtn").disabled = false;
+  }
+};
+
+/* Filters */
+document.querySelectorAll("[data-filter]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-filter]").forEach((b) => b.classList.remove("accent"));
+    btn.classList.add("accent");
+    state.filter = btn.dataset.filter;
+    renderJobs();
+  };
+});
+
+/* Render Jobs */
+const cardDomMap = new Map();
+
+function buildJobCard(job) {
+  const card = document.createElement("div");
+  card.className = "job-card";
+  card.dataset.jobId = job.id;
+  card.innerHTML = `
+    <div class="job-media"></div>
+    <div class="job-body">
+      <div class="job-meta"></div>
+      <div class="job-prompt"></div>
+      <div class="job-actions"></div>
+    </div>
+  `;
+  return card;
+}
+
+function updateJobCard(card, job) {
+  const prevStatus = card.dataset.status;
+  card.dataset.status = job.status;
+  const isEnhanced = job.mode === "enhance" || job.post_res !== "native" || (job.fps && job.fps > 25);
+  card.classList.toggle("enhanced", isEnhanced);
+
+  const media = card.querySelector(".job-media");
+  if (job.status === "completed") {
+    if (prevStatus !== "completed") {
+      media.innerHTML = `<video controls playsinline preload="metadata" src="/api/jobs/${job.id}/video"></video>`;
+    }
+  } else if (job.status === "failed" || job.status === "cancelled") {
+    media.innerHTML = `
+      <div style="font-size:24px;">${job.status === "failed" ? "⚠️" : "⏹️"}</div>
+      <div style="font-size:13px; color:#fca5a5; max-width:90%; word-break:break-word;">${job.stage_message || job.error || job.status}</div>
+    `;
+  } else {
+    media.innerHTML = `
+      <div style="font-size:13px; font-weight:600; color:#c7d2fe;">${job.stage_message || "处理中..."}</div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" style="width:${Math.max(3, job.progress || 0)}%;"></div></div>
+      </div>
+      <div class="section-hint">${job.progress ? job.progress.toFixed(0) : 0}% · ${job.mode === "enhance" ? "二采超分/插帧" : `第 ${job.card_index}/${job.batch_size} 抽 · Seed ${job.seed}`}</div>
+    `;
+  }
+
+  const modeLabel = { t2va: "文生视频", fl2va: "首尾帧", ref2va: "参考/编辑", enhance: "✨ 二采增强" }[job.mode] || job.mode;
+  const statusClass = job.status === "completed" ? "ok" : (job.status === "failed" || job.status === "cancelled" ? "err" : "run");
+  const statusText = {
+    queued: "排队中", preparing: "准备模型", running: "推理中",
+    enhancing: "超分/插帧中", encoding: "封装中", completed: "已完成", failed: "失败", cancelled: "已取消"
+  }[job.status] || job.status;
+
+  const fpsVal = Math.round(job.fps || 24);
+  card.querySelector(".job-meta").innerHTML = `
+    <span class="badge ${statusClass}">${statusText}</span>
+    <span class="badge ${job.mode === 'enhance' ? 'uhd' : ''}">${modeLabel}</span>
+    <span class="badge ${isEnhanced ? 'uhd' : ''}">${job.width}×${job.height} · ${fpsVal}FPS</span>
+    ${job.mode !== "enhance" ? `<span class="badge">抽卡 ${job.card_index}/${job.batch_size}</span>` : ""}
+    ${job.steps ? `<span class="badge">${job.duration} · ${job.steps}步</span>` : ""}
+    ${job.seed >= 0 ? `<span class="badge">Seed ${job.seed}</span>` : ""}
+    ${job.elapsed_sec ? `<span class="badge">${job.elapsed_sec}s</span>` : ""}
+    ${job.output_size_mb ? `<span class="badge">${job.output_size_mb} MB</span>` : ""}
+  `;
+
+  card.querySelector(".job-prompt").textContent = job.prompt;
+
+  const actions = card.querySelector(".job-actions");
+  actions.innerHTML = "";
+
+  if (job.status === "completed") {
+    const dl = document.createElement("a");
+    dl.className = "btn-sm accent";
+    dl.style.textDecoration = "none";
+    dl.href = `/api/jobs/${job.id}/download`;
+    dl.download = job.output_filename || `${job.id}.mp4`;
+    dl.textContent = "下载到本地";
+    actions.appendChild(dl);
+
+    const drv = document.createElement("button");
+    drv.className = job.saved_to_drive ? "btn-sm success" : "btn-sm";
+    drv.textContent = job.saved_to_drive ? "已存 Drive ✓" : "存到 Google Drive";
+    drv.disabled = !state.driveMounted && !job.saved_to_drive;
+    drv.onclick = async () => {
+      drv.disabled = true;
+      drv.textContent = "正在存云盘...";
+      try {
+        await apiFetch(`/api/jobs/${job.id}/save-drive`, { method: "POST" });
+        showToast("已保存到 Google Drive /MyDrive/MiniMax-H3-outputs/");
+        refreshAll();
+      } catch (e) {
+        showToast(e.message, 4000);
+        drv.disabled = false;
+        drv.textContent = "存到 Google Drive";
+      }
+    };
+    actions.appendChild(drv);
+
+    const enhBtn = document.createElement("button");
+    enhBtn.className = "btn-sm gold";
+    enhBtn.textContent = "✨ 二采超分 / 插帧";
+    enhBtn.onclick = () => openEnhanceModal({
+      type: "job",
+      id: job.id,
+      label: `${job.id} (${job.width}×${job.height} @ ${fpsVal}FPS)`
+    });
+    actions.appendChild(enhBtn);
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "btn-sm";
+    editBtn.textContent = "以此视频编辑";
+    editBtn.onclick = async () => {
+      try {
+        const asset = await apiFetch(`/api/jobs/${job.id}/promote-asset`, { method: "POST" });
+        document.querySelector('.mode-tab[data-mode="ref2va"]').click();
+        state.references.push(asset);
+        renderReferences();
+        showToast(`已将 ${asset.filename} 加入参考素材区`);
+      } catch (e) { showToast(e.message); }
+    };
+    actions.appendChild(editBtn);
+  } else if (["queued", "preparing", "running", "enhancing"].includes(job.status)) {
+    const cancelBtn = document.createElement("button");
+    cancelBtn.className = "btn-sm danger";
+    cancelBtn.textContent = "取消任务";
+    cancelBtn.onclick = async () => {
+      try { await apiFetch(`/api/jobs/${job.id}/cancel`, { method: "POST" }); refreshAll(); }
+      catch (e) { showToast(e.message); }
+    };
+    actions.appendChild(cancelBtn);
+  }
+
+  if (job.mode !== "enhance") {
+    const reuseBtn = document.createElement("button");
+    reuseBtn.className = "btn-sm";
+    reuseBtn.textContent = "复用配置";
+    reuseBtn.onclick = () => {
+      document.querySelector(`.mode-tab[data-mode="${job.mode}"]`)?.click();
+      $("promptInput").value = job.prompt;
+      $("promptInput").dispatchEvent(new Event("input"));
+      document.querySelector(`[data-res="${job.resolution}"]`)?.click();
+      document.querySelector(`[data-aspect="${job.aspect_ratio}"]`)?.click();
+      document.querySelector(`[data-dur="${job.duration}"]`)?.click();
+      document.querySelector(`[data-postres="${job.post_res || 'native'}"]`)?.click();
+      document.querySelector(`[data-postfps="${job.post_fps || 24}"]`)?.click();
+      state.steps = job.steps || 50;
+      $("stepsRange").value = state.steps;
+      $("stepsVal").textContent = state.steps;
+      $("seedInput").value = job.seed;
+      updateGenerateLabel();
+      showToast("已将参数填回左侧面板");
+    };
+    actions.appendChild(reuseBtn);
+  }
+
+  if (!["preparing", "running", "enhancing", "encoding"].includes(job.status)) {
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn-sm danger";
+    delBtn.textContent = "删除";
+    delBtn.onclick = async () => {
+      try { await apiFetch(`/api/jobs/${job.id}`, { method: "DELETE" }); refreshAll(); }
+      catch (e) { showToast(e.message); }
+    };
+    actions.appendChild(delBtn);
+  }
+}
+
+function renderJobs() {
+  const gal = $("gallery");
+  const visible = state.jobs.filter((j) => {
+    if (state.filter === "active") return ["queued", "preparing", "running", "enhancing", "encoding"].includes(j.status);
+    if (state.filter === "completed") return j.status === "completed";
+    return true;
+  });
+
+  if (!visible.length) {
+    gal.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+      <div style="font-size:28px; margin-bottom:8px;">🎬</div>
+      <div>暂无生成记录。在左侧配置提示词与参数开始生成，或点右上角「上传外部视频做超分/插帧」。</div>
+    </div>`;
+    cardDomMap.clear();
+    return;
+  }
+
+  const emptyEl = gal.querySelector(".empty-state");
+  if (emptyEl) emptyEl.remove();
+
+  const visibleIds = new Set(visible.map((j) => j.id));
+  for (const [id, el] of cardDomMap.entries()) {
+    if (!visibleIds.has(id)) { el.remove(); cardDomMap.delete(id); }
+  }
+
+  visible.forEach((job, idx) => {
+    let card = cardDomMap.get(job.id);
+    if (!card) {
+      card = buildJobCard(job);
+      cardDomMap.set(job.id, card);
+    }
+    updateJobCard(card, job);
+    if (gal.children[idx] !== card) {
+      gal.insertBefore(card, gal.children[idx] || null);
+    }
+  });
+}
+
+async function refreshAll() {
+  if (!state.authenticated) return;
+  try {
+    const [st, jb] = await Promise.all([apiFetch("/api/status"), apiFetch("/api/jobs")]);
+    const sys = st.system;
+    state.driveMounted = Boolean(sys.drive_mounted);
+    state.jobs = jb.jobs || [];
+
+    $("modelStatusSub").textContent = sys.model_status_msg || "";
+    const dot = $("modelDot");
+    dot.className = "dot " + (sys.model_state === "ready" ? "green" : (sys.model_state === "error" ? "red" : "amber"));
+    $("modelBadge").textContent = sys.model_state === "ready" && sys.ram_resident_summary
+      ? `方案α: ${sys.ram_resident_summary}`
+      : (sys.loaded_family ? `模型: ${sys.loaded_family.toUpperCase()} (${sys.model_state})` : `模型: ${sys.model_state}`);
+
+    $("gpuPill").textContent = `GPU: ${sys.gpu_name.replace("NVIDIA ","")} (${sys.vram_used_gb}/${sys.vram_total_gb} GB)`;
+    $("ramPill").textContent = sys.ram_total_gb
+      ? `RAM: ${sys.ram_used_gb}G + ${sys.ram_mapped_gb || 0}G 模型常驻 / ${sys.ram_total_gb}G`
+      : "RAM: --";
+    $("diskPill").textContent = `磁盘可用: ${sys.disk_free_gb} GB`;
+
+    $("driveDot").className = "dot " + (sys.drive_mounted ? "green" : "");
+    $("driveBadge").textContent = sys.drive_mounted ? "Drive: 已挂载" : "Drive: 未挂载";
+
+    $("queueSummary").textContent = `运行中 ${sys.running_jobs} · 排队中 ${sys.queued_jobs} · 总记录 ${state.jobs.length}`;
+    renderJobs();
+  } catch (e) {
+    console.warn("poll error:", e);
+  }
+}
+
+updateGenerateLabel();
+bootAuth();
+</script>
+</body>
+</html>
