@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MiniMax-H3 双卡集群实时监控台 · Cluster Status</title>
+<style>
+  :root {
+    --bg: #080b12;
+    --bg-2: #0d121d;
+    --panel: #111827;
+    --panel-2: #161f33;
+    --border: #23304a;
+    --border-hi: #384d75;
+    --text: #edf2fb;
+    --muted: #8b9bb8;
+    --accent: #6366f1;
+    --accent-soft: #818cf8;
+    --cyan: #22d3ee;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(99,102,241,0.14), transparent 38%),
+      radial-gradient(circle at 85% 5%, rgba(34,211,238,0.11), transparent 36%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13.5px;
+  }
+  a { color: inherit; }
+  button, input { font-family: inherit; color: inherit; }
+
+  .wrap { max-width: 1380px; margin: 0 auto; padding: 18px 20px 44px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    background: rgba(17, 24, 39, 0.88); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--cyan));
+    display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff;
+    box-shadow: 0 6px 20px rgba(99,102,241,0.35);
+  }
+  .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.2px; }
+  .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .top-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--border);
+  }
+  .pill.green { border-color: rgba(34,197,94,0.45); background: rgba(34,197,94,0.12); color: #86efac; }
+  .pill.amber { border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); color: #fde68a; }
+  .pill.cyan { border-color: rgba(34,211,238,0.4); background: rgba(34,211,238,0.11); color: #67e8f9; }
+  .pill.red { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.14); color: #fca5a5; }
+  .pill.indigo { border-color: rgba(99,102,241,0.48); background: rgba(99,102,241,0.15); color: #c7d2fe; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .dot.green { background: var(--green); box-shadow: 0 0 10px rgba(34,197,94,0.8); animation: glow 2s infinite; }
+  .dot.amber { background: var(--amber); box-shadow: 0 0 8px rgba(245,158,11,0.7); animation: pulse 1.2s infinite; }
+  .dot.red { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes glow { 0%,100%{box-shadow:0 0 6px rgba(34,197,94,0.65)} 50%{box-shadow:0 0 14px rgba(34,197,94,1)} }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    border-radius: 9px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--border-hi); background: #1d2842; }
+  .btn.primary { border-color: var(--accent); background: rgba(99,102,241,0.22); color: #e0e7ff; }
+  .btn.cyan { border-color: rgba(34,211,238,0.45); background: rgba(34,211,238,0.14); color: #cffafe; }
+  .btn.active { border-color: rgba(34,197,94,0.5); background: rgba(34,197,94,0.15); color: #86efac; }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1020px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+  .kpi-val { font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); }
+
+  /* Slot Cards */
+  .slots-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  @media (max-width: 960px) { .slots-grid { grid-template-columns: 1fr; } }
+  .slot-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    position: relative; overflow: hidden;
+  }
+  .slot-card::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--border);
+  }
+  .slot-card.slot-a.online::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
+  .slot-card.slot-b.online::before { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+  .slot-card.booting::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+  .slot-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .slot-title-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .slot-title { font-size: 16px; font-weight: 800; }
+  .slot-msg { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .metrics-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 560px) { .metrics-4 { grid-template-columns: repeat(2, 1fr); } }
+  .mini-box {
+    background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 10px;
+  }
+  .mini-k { font-size: 11px; color: var(--muted); }
+  .mini-v { font-size: 15px; font-weight: 700; margin-top: 3px; }
+  .mini-s { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Progress bars */
+  .bar-block { display: flex; flex-direction: column; gap: 5px; }
+  .bar-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); gap: 8px; }
+  .bar-head strong { color: var(--text); }
+  .track { height: 9px; border-radius: 999px; background: #1a2338; overflow: hidden; display: flex; position: relative; }
+  .seg { height: 100%; transition: width .35s ease; }
+  .seg.indigo { background: linear-gradient(90deg, #6366f1, #818cf8); }
+  .seg.cyan { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+  .seg.amber { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .seg.green { background: linear-gradient(90deg, #16a34a, #22c55e); }
+  .seg.red { background: linear-gradient(90deg, #dc2626, #f87171); }
+  .bar-marker {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.55);
+    left: 83.33%; /* 20h / 24h */
+  }
+
+  .legend-row { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+  /* Direct Telemetry Sub-Panel */
+  .deep-panel {
+    background: rgba(8, 11, 18, 0.55); border: 1px dashed var(--border-hi);
+    border-radius: 11px; padding: 11px 12px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .deep-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: #93c5fd; font-weight: 600; }
+
+  .slot-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid rgba(35,48,74,0.65); }
+  .url-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px; color: #93c5fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px;
+  }
+
+  /* Routing Preview Panel */
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .panel-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .panel-sub { font-size: 12px; color: var(--muted); }
+
+  .route-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .route-grid { grid-template-columns: 1fr; } }
+  .route-card {
+    background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 13px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .route-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 13px; }
+  .route-arrow { color: var(--cyan); font-weight: 800; }
+  .route-reason { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  /* Charts Grid */
+  .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  @media (max-width: 960px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-box {
+    background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .chart-svg { width: 100%; height: 156px; display: block; }
+
+  /* Handover Table */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(35,48,74,0.7); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+  tr:last-child td { border-bottom: none; }
+
+  /* Token Inline Drawer */
+  .token-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.32);
+    border-radius: 12px; padding: 10px 14px; font-size: 12px;
+  }
+  .token-input {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 10px; font-size: 12px; min-width: 240px; outline: none;
+  }
+  .token-input:focus { border-color: var(--accent); }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 2000;
+    background: var(--panel-2); border: 1px solid var(--border-hi);
+    padding: 10px 16px; border-radius: 10px; font-size: 12.5px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55); display: none;
+  }
+  .toast.show { display: block; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Top Command Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">H3</div>
+      <div>
+        <h1>MiniMax-H3 双卡 G4 集群实时监控台</h1>
+        <div class="brand-sub">阿里云零流量控制面 · 亲和优先 + 空闲溢出调度 · 20h 蓝绿无感热切换</div>
+      </div>
+    </div>
+    <div class="top-controls">
+      <span id="overallPill" class="pill amber"><span id="overallDot" class="dot amber"></span><span id="overallText">连接中...</span></span>
+      <span id="lastUpdatePill" class="pill">上次刷新：--</span>
+      <button id="autoToggleBtn" class="btn active" title="开关 5 秒自动轮询">⏱ 自动刷新: 开 (5s)</button>
+      <button id="refreshNowBtn" class="btn">🔄 立即刷新</button>
+      <a href="/" class="btn primary">← 返回创作工作台</a>
+    </div>
+  </header>
+
+  <!-- Optional Direct-Telemetry Unlock Strip -->
+  <div id="tokenUnlockBar" class="token-bar hidden">
+    <span>🔓 <strong>深度显存 / RAM / 磁盘遥测</strong>（浏览器直连 Colab，零阿里云流量）：当前未登录工作台 Cookie，可粘贴临时 TOKEN 解锁，或先在 <a href="/" style="color:#67e8f9;font-weight:700;">工作台首页</a> 登录</span>
+    <input id="directTokenInput" class="token-input" type="password" placeholder="可选：粘贴 STUDIO_TOKEN 解锁直连显存监控..." />
+    <button id="unlockDirectBtn" class="btn cyan">解锁直连遥测</button>
+  </div>
+
+  <!-- 4 Top KPI Summary Cards -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label"><span>在线 GPU 槽位</span><span id="kpiSlotBadge" class="pill">--</span></div>
+      <div class="kpi-val" id="kpiOnlineVal">-- / --</div>
+      <div class="kpi-sub" id="kpiOnlineSub">等待集群心跳...</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>全集群实时任务</span><span class="pill indigo">并行算力</span></div>
+      <div class="kpi-val" id="kpiJobsVal">--</div>
+      <div class="kpi-sub" id="kpiJobsSub">运行中 0 · 排队中 0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>预计最短等待 / 积压</span><span class="pill cyan">动态估算</span></div>
+      <div class="kpi-val" id="kpiWaitVal">--</div>
+      <div class="kpi-sub" id="kpiWaitSub">按模型族平均耗时实时测算</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>路由引擎 & 无感热切换</span><span class="pill green">零阿里云媒体流量</span></div>
+      <div class="kpi-val" id="kpiHandoversVal">-- 次</div>
+      <div class="kpi-sub" id="kpiHandoversSub">策略：亲和优先 + 45m 空闲溢出</div>
+    </div>
+  </section>
+
+  <!-- Dual-GPU Slot Monitor Cards -->
+  <section id="slotsGrid" class="slots-grid"></section>
+
+  <!-- Live Affinity + Spillover Routing Preview -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">🔀 实时智能路由决策预览 <span class="pill cyan">Affinity-First + Idle-Spillover</span></div>
+      <div class="panel-sub">实时同步阿里云控制面 <code>/api/cluster/status</code> 路由决策：双卡均忙时各守常驻族零热切；单卡空闲且另一卡排队 ≥45 分钟自动溢出</div>
+    </div>
+    <div id="routeGrid" class="route-grid"></div>
+  </section>
+
+  <!-- Real-Time SVG Trend Charts -->
+  <section class="charts-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">📈 双卡排队任务趋势（近 60 次采样）</div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch" style="background:#818cf8;"></span>卡A (slot-a)</span>
+          <span class="legend-item"><span class="swatch" style="background:#22d3ee;"></span>卡B (slot-b)</span>
+        </div>
+      </div>
+      <div class="chart-box">
+        <svg id="queueChartSvg" class="chart-svg" viewBox="0 0 560 156" preserveAspectRatio="none"></svg>
+        <div id="queueChartFoot" class="panel-sub" style="display:flex;justify-content:space-between;"><span>等待采样...</span><span></span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">🌐 阿里云主动探活延迟 RTT（ms）</div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch" style="background:#818cf8;"></span>卡A HTTP/2 RTT</span>
+          <span class="legend-item"><span class="swatch" style="background:#22d3ee;"></span>卡B HTTP/2 RTT</span>
+        </div>
+      </div>
+      <div class="chart-box">
+        <svg id="rttChartSvg" class="chart-svg" viewBox="0 0 560 156" preserveAspectRatio="none"></svg>
+        <div id="rttChartFoot" class="panel-sub" style="display:flex;justify-content:space-between;"><span>等待采样...</span><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent 20h Blue-Green Handovers -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">🔄 最近 20h 蓝绿无感热切换记录</div>
+      <div id="handoverCountSub" class="panel-sub">共 0 次记录</div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>切换时间</th>
+            <th>槽位</th>
+            <th>切换路径</th>
+            <th>新节点直连隧道</th>
+          </tr>
+        </thead>
+        <tbody id="handoverTbody">
+          <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:18px;">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+const ui = {
+  autoRefresh: true,
+  timer: null,
+  directToken: "",
+  directUser: "monitor",
+  directStats: {}, // slot -> /api/status.system
+  lastCluster: null
+};
+
+function showToast(msg, ms = 2800) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function slotNameCn(slot) {
+  if (slot === "slot-a") return "卡A · slot-a";
+  if (slot === "slot-b") return "卡B · slot-b";
+  return slot || "GPU";
+}
+
+function slotRoleCn(slot, pref) {
+  const f = (pref || (slot === "slot-b" ? "ref2va" : "fl2va")).toUpperCase();
+  return f === "REF2VA" ? "Ref2VA 主力" : "FL2VA 主力";
+}
+
+function fmtDurSec(sec) {
+  if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return "--";
+  const s = Math.max(0, Number(sec));
+  if (s < 10) return "空闲就绪";
+  if (s < 60) return `${Math.round(s)} 秒`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `约 ${m} 分钟`;
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return remM ? `约 ${h} 小时 ${remM} 分` : `约 ${h} 小时`;
+}
+
+function fmtUptime(sec) {
+  if (!sec || sec <= 0) return "--";
+  const h = sec / 3600;
+  if (h < 1) return `${Math.round(sec / 60)} 分钟`;
+  return `${h.toFixed(1)} h`;
+}
+
+function fmtTs(ts) {
+  if (!ts) return "--";
+  const d = new Date(Number(ts) * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function fmtShortTime(ts) {
+  if (!ts) return "";
+  const d = new Date(Number(ts) * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function detectAuthToken() {
+  try {
+    const r = await fetch("/api/auth/status", { credentials: "same-origin", cache: "no-store" });
+    if (r.ok) {
+      const d = await r.json();
+      if (d.authenticated && d.token) {
+        ui.directToken = d.token;
+        ui.directUser = d.username || "monitor";
+        $("tokenUnlockBar").classList.add("hidden");
+        return;
+      }
+    }
+  } catch (_) {}
+  try {
+    const saved = sessionStorage.getItem("h3_cluster_monitor_token") || "";
+    if (saved) {
+      ui.directToken = saved;
+      $("tokenUnlockBar").classList.add("hidden");
+      return;
+    }
+  } catch (_) {}
+  $("tokenUnlockBar").classList.remove("hidden");
+}
+
+async function fetchDirectNodeStats(slots) {
+  if (!ui.directToken) return;
+  const online = (slots || []).filter((s) => s.online && s.direct_url);
+  await Promise.allSettled(
+    online.map(async (s) => {
+      const r = await fetch(`${s.direct_url.replace(/\/+$/, "")}/api/status`, {
+        credentials: "omit",
+        headers: {
+          "Authorization": `Bearer ${ui.directToken}`,
+          "X-Studio-User": encodeURIComponent(ui.directUser || "monitor")
+        }
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.system) ui.directStats[s.slot] = d.system;
+      } else if (r.status === 401) {
+        ui.directToken = "";
+        try { sessionStorage.removeItem("h3_cluster_monitor_token"); } catch (_) {}
+        $("tokenUnlockBar").classList.remove("hidden");
+      }
+    })
+  );
+}
+
+function renderSlots(slots) {
+  const wrap = $("slotsGrid");
+  wrap.innerHTML = "";
+  const ordered = [...(slots || [])].sort((a, b) => String(a.slot).localeCompare(String(b.slot)));
+
+  for (const s of ordered) {
+    const online = Boolean(s.online && s.direct_url);
+    const det = ui.directStats[s.slot] || null;
+    const isBooting = !online && ["provisioning", "booting", "rebuilding", "migrating"].includes(s.phase);
+    const cardCls = `slot-card ${s.slot === "slot-b" ? "slot-b" : "slot-a"} ${online ? "online" : (isBooting ? "booting" : "")}`;
+
+    const mState = (det && det.model_state) || s.model_state || (online ? "loading" : s.phase || "offline");
+    const loadedFam = ((det && det.loaded_family) || s.loaded_family || "").toUpperCase();
+    const dotCls = online ? (mState === "ready" ? "green" : "amber") : (isBooting ? "amber" : "");
+    const statusPillCls = online ? (mState === "ready" ? "green" : "amber") : (isBooting ? "amber" : "");
+    const statusLabel = online
+      ? (s.draining ? "20h 排空迁移中" : (mState === "ready" ? "在线直连就绪" : `预热中 (${mState})`))
+      : (isBooting ? "抢卡 / 启动中" : "离线待机");
+
+    const running = det ? Number(det.running_jobs || 0) : Number(s.running_jobs || 0);
+    const queued = det ? Number(det.queued_jobs || 0) : Number(s.queued_jobs || 0);
+    const qFl = det ? Number(det.queued_fl2va || 0) : Number(s.queued_fl2va || 0);
+    const qRef = det ? Number(det.queued_ref2va || 0) : Number(s.queued_ref2va || 0);
+    const qEnh = det ? Number(det.queued_enhance || 0) : Number(s.queued_enhance || 0);
+    const knownSum = qFl + qRef + qEnh;
+    const qOther = Math.max(0, queued - knownSum);
+
+    // Queue stacked percentages
+    const qDenom = Math.max(1, queued);
+    const pFl = queued ? (qFl / qDenom) * 100 : 0;
+    const pRef = queued ? (qRef / qDenom) * 100 : 0;
+    const pEnh = queued ? (qEnh / qDenom) * 100 : 0;
+    const pOth = queued ? (qOther / qDenom) * 100 : 0;
+
+    // 20h / 24h VM age bar
+    const upSec = Number((det && det.uptime_sec) || s.uptime_sec || 0);
+    const upHrs = upSec / 3600;
+    const upPct = Math.min(100, (upHrs / 24.0) * 100);
+    const upColor = upHrs >= 20 ? "red" : (upHrs >= 16 ? "amber" : "green");
+    const remRot = Math.max(0, 20.0 - upHrs);
+
+    // Heartbeat & Probe RTT
+    const hbAge = s.heartbeat_age_sec !== null && s.heartbeat_age_sec !== undefined ? `${s.heartbeat_age_sec}s 前` : "--";
+    const rttTxt = s.probe_rtt_ms !== null && s.probe_rtt_ms !== undefined ? `${s.probe_rtt_ms} ms` : (online ? "探活等待中" : "--");
+    const probeBadge = online
+      ? (s.probe_ok ? `<span style="color:#86efac;">● 探活正常</span>` : `<span style="color:#fde68a;">● 心跳保活</span>`)
+      : `<span style="color:var(--muted);">未连接</span>`;
+
+    // Direct GPU deep telemetry block
+    let deepHtml = "";
+    if (online && det) {
+      const vUsed = Number(det.vram_used_gb || 0);
+      const vTot = Math.max(1, Number(det.vram_total_gb || 95));
+      const vPct = Math.min(100, (vUsed / vTot) * 100);
+      const rUsed = Number(det.ram_used_gb || 0);
+      const rMap = Number(det.ram_mapped_gb || 0);
+      const rTot = Math.max(1, Number(det.ram_total_gb || 1));
+      const rPct = Math.min(100, ((rUsed + rMap) / rTot) * 100);
+      const drvTxt = det.drive_mounted
+        ? `Drive 已挂载 · 已自动备份 ${det.drive_backup_count || 0} 部`
+        : "Drive 未挂载";
+      deepHtml = `
+        <div class="deep-panel">
+          <div class="deep-head">
+            <span>⚡ 直连硬件遥测 · ${esc((det.gpu_name || "Colab GPU").replace("NVIDIA ", ""))}</span>
+            <span style="color:#86efac;">${esc(drvTxt)}</span>
+          </div>
+          <div class="bar-block">
+            <div class="bar-head"><span>显存 VRAM</span><strong>${vUsed.toFixed(1)} / ${vTot.toFixed(1)} GB (${vPct.toFixed(0)}%)</strong></div>
+            <div class="track"><div class="seg ${vPct > 88 ? 'red' : 'indigo'}" style="width:${vPct.toFixed(1)}%;"></div></div>
+          </div>
+          <div class="bar-block">
+            <div class="bar-head"><span>系统内存 RAM（含模型常驻 ${rMap.toFixed(0)}G）</span><strong>${rUsed.toFixed(0)}G + ${rMap.toFixed(0)}G / ${rTot.toFixed(0)}G · 磁盘可用 ${det.disk_free_gb ?? '--'} GB</strong></div>
+            <div class="track"><div class="seg cyan" style="width:${rPct.toFixed(1)}%;"></div></div>
+          </div>
+        </div>
+      `;
+    } else if (online) {
+      deepHtml = `
+        <div class="deep-panel" style="padding:8px 11px;">
+          <div class="deep-head" style="color:var(--muted);font-weight:500;">
+            <span>🔒 登录后可直连该卡显示实时 GPU 显存 / RAM / NVMe 磁盘与 Drive 备份状态（不消耗阿里云流量）</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const qBreakdownHtml = !online
+      ? `<span class="legend-item">槽位离线，抢卡就绪后将自动加载 ${esc(slotRoleCn(s.slot, s.preferred_family))} 并接管分流队列</span>`
+      : (queued === 0
+        ? `<span class="legend-item" style="color:#86efac;">✓ 队列为空，新任务提交即刻开跑</span>`
+        : (knownSum > 0
+          ? `<span class="legend-item"><span class="swatch" style="background:#818cf8;"></span>文/首尾帧 FL2VA: <strong>${qFl}</strong></span>
+             <span class="legend-item"><span class="swatch" style="background:#22d3ee;"></span>参考/编辑 Ref2VA: <strong>${qRef}</strong></span>
+             <span class="legend-item"><span class="swatch" style="background:#fbbf24;"></span>超分插帧: <strong>${qEnh}</strong></span>`
+          : `<span class="legend-item"><span class="swatch" style="background:${loadedFam === 'REF2VA' ? '#22d3ee' : '#818cf8'};"></span>排队中共 <strong>${queued}</strong> 个任务（当前常驻 ${esc(loadedFam || '模型')}）</span>`));
+
+    const el = document.createElement("article");
+    el.className = cardCls;
+    el.innerHTML = `
+      <div class="slot-head">
+        <div>
+          <div class="slot-title-row">
+            <span class="dot ${dotCls}"></span>
+            <span class="slot-title">${esc(slotNameCn(s.slot))}</span>
+            <span class="pill ${s.slot === 'slot-b' ? 'cyan' : 'indigo'}">${esc(slotRoleCn(s.slot, s.preferred_family))}</span>
+            <span class="pill">${esc((s.quant_mode || "fp8").toUpperCase())}</span>
+          </div>
+          <div class="slot-msg">${esc(s.status_message || "等待状态回报...")}</div>
+        </div>
+        <span class="pill ${statusPillCls}">${esc(statusLabel)}</span>
+      </div>
+
+      <div class="metrics-4">
+        <div class="mini-box">
+          <div class="mini-k">节点标识 / 常驻族</div>
+          <div class="mini-v">${esc(s.node_id || "待分配")}</div>
+          <div class="mini-s">${online ? `常驻: ${esc(loadedFam || mState)}` : "等待 Colab 分配"}</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-k">运行 / 排队</div>
+          <div class="mini-v" style="color:${online ? (running + queued > 0 ? '#93c5fd' : '#86efac') : 'var(--muted)'};">${online ? `${running} 跑 / ${queued} 排` : "--"}</div>
+          <div class="mini-s">${online ? fmtDurSec(s.est_wait_sec) : "未上线"}</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-k">阿里云探活 RTT</div>
+          <div class="mini-v">${esc(rttTxt)}</div>
+          <div class="mini-s">${probeBadge}</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-k">心跳 / 热备</div>
+          <div class="mini-v">${esc(hbAge)}</div>
+          <div class="mini-s">${s.standby_ready ? "🟢 热备节点已就绪" : (online ? "20h 自动蓝绿轮换" : "守护进程抢卡中")}</div>
+        </div>
+      </div>
+
+      <!-- Queue Stacked Breakdown -->
+      <div class="bar-block">
+        <div class="bar-head">
+          <span>任务排队分布（共 ${queued} 个排队 · ${running} 个推理中）</span>
+          <strong>预计清空：${online ? fmtDurSec(s.est_wait_sec) : "--"}</strong>
+        </div>
+        <div class="track">
+          ${queued > 0 ? `
+            <div class="seg indigo" style="width:${pFl.toFixed(1)}%;" title="FL2VA: ${qFl}"></div>
+            <div class="seg cyan" style="width:${pRef.toFixed(1)}%;" title="Ref2VA: ${qRef}"></div>
+            <div class="seg amber" style="width:${pEnh.toFixed(1)}%;" title="Enhance: ${qEnh}"></div>
+            <div class="seg ${loadedFam === 'REF2VA' ? 'cyan' : 'indigo'}" style="width:${pOth.toFixed(1)}%;" title="排队中: ${qOther}"></div>
+          ` : `<div class="seg green" style="width:${online ? '100%' : '0%'}; opacity:0.25;"></div>`}
+        </div>
+        <div class="legend-row">${qBreakdownHtml}</div>
+      </div>
+
+      <!-- 20h Rotation Lifecycle Bar -->
+      <div class="bar-block">
+        <div class="bar-head">
+          <span>VM 生命周期（白线 = 20h 自动无感蓝绿切换线 · 上限 24h）</span>
+          <strong>${online ? `已运行 ${fmtUptime(upSec)}${upHrs < 20 ? ` · 距轮换 ${remRot.toFixed(1)}h` : " · 轮换窗口内"}` : "--"}</strong>
+        </div>
+        <div class="track">
+          <div class="seg ${upColor}" style="width:${online ? upPct.toFixed(1) : 0}%;"></div>
+          <div class="bar-marker" title="20h 蓝绿热切换触发线"></div>
+        </div>
+      </div>
+
+      ${deepHtml}
+
+      <div class="slot-foot">
+        <span class="url-mono" title="${esc(s.direct_url || "")}">${online ? esc(s.direct_url) : "暂无直连隧道 URL"}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${online ? `
+            <button class="btn" data-copy="${esc(s.direct_url)}">📋 复制直连地址</button>
+            <a class="btn cyan" href="${esc(s.direct_url)}/docs" target="_blank">Swagger /docs</a>
+          ` : `<span class="panel-sub">MiniMaxH3-${s.slot === 'slot-b' ? 'SlotB' : '10Day'}-Supervisor 守护中</span>`}
+        </div>
+      </div>
+    `;
+    el.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          showToast(`已复制 ${slotNameCn(s.slot)} 直连地址`);
+        } catch {
+          showToast("复制失败，请手动选中复制");
+        }
+      };
+    });
+    wrap.appendChild(el);
+  }
+}
+
+function renderRoutingPreview(preview) {
+  const wrap = $("routeGrid");
+  wrap.innerHTML = "";
+  const items = [
+    { key: "fl2va", title: "文生 / 首尾帧 (T2VA · FL2VA)", badge: "indigo" },
+    { key: "ref2va", title: "视频参考 / 编辑 (Ref2VA)", badge: "cyan" },
+    { key: "enhance", title: "二采超分 / 插帧 (VSR · RIFE)", badge: "amber" }
+  ];
+  for (const it of items) {
+    const rt = (preview && preview[it.key]) || {};
+    const targetCls = rt.slot === "slot-b" ? "cyan" : "indigo";
+    const card = document.createElement("div");
+    card.className = "route-card";
+    card.innerHTML = `
+      <div class="route-flow">
+        <span class="pill ${it.badge}">${it.title}</span>
+        <span class="route-arrow">→</span>
+        ${rt.ok
+          ? `<span class="pill ${targetCls}">${esc(slotNameCn(rt.slot))} (${esc(rt.node_id || rt.slot)})</span>`
+          : `<span class="pill red">暂无在线槽位</span>`}
+      </div>
+      <div class="route-reason">${esc(rt.reason || "等待节点上线")}</div>
+      <div class="panel-sub">目标槽位预计等待：<strong>${rt.ok ? fmtDurSec(rt.est_wait_sec) : "--"}</strong></div>
+    `;
+    wrap.appendChild(card);
+  }
+}
+
+function renderLineChart(svgId, footId, history, valueExtractor, unitLabel) {
+  const svg = $(svgId);
+  const foot = $(footId);
+  const pts = history || [];
+  if (pts.length === 0) {
+    svg.innerHTML = `<text x="280" y="82" text-anchor="middle" fill="#64748b" font-size="13">暂无采样点，每 30 秒自动记录...</text>`;
+    foot.innerHTML = `<span>等待首次探活采样...</span><span></span>`;
+    return;
+  }
+
+  const W = 560, H = 156, padL = 36, padR = 14, padT = 14, padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const seriesA = pts.map((p) => valueExtractor(p.slots && p.slots["slot-a"]));
+  const seriesB = pts.map((p) => valueExtractor(p.slots && p.slots["slot-b"]));
+  const allVals = [...seriesA, ...seriesB].filter((v) => v !== null && v !== undefined && Number.isFinite(v));
+  const maxVal = Math.max(unitLabel === "ms" ? 500 : 4, ...(allVals.length ? allVals : [1])) * 1.15;
+
+  const xAt = (i) => padL + (pts.length === 1 ? plotW / 2 : (i / (pts.length - 1)) * plotW);
+  const yAt = (v) => padT + plotH - (Math.max(0, v) / maxVal) * plotH;
+
+  let grid = "";
+  for (let k = 0; k <= 3; k++) {
+    const val = (maxVal * k) / 3;
+    const y = yAt(val);
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1" />`;
+    grid += `<text x="${padL-6}" y="${(y+4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10">${Math.round(val)}</text>`;
+  }
+
+  function buildPath(series, color) {
+    let d = "";
+    let dots = "";
+    let started = false;
+    series.forEach((v, i) => {
+      if (v === null || v === undefined || !Number.isFinite(v)) {
+        started = false;
+        return;
+      }
+      const x = xAt(i), y = yAt(v);
+      d += (started ? " L " : "M ") + `${x.toFixed(1)} ${y.toFixed(1)}`;
+      started = true;
+      if (pts.length <= 20 || i === series.length - 1) {
+        dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${color}"><title>${fmtShortTime(pts[i].ts)}: ${Math.round(v)} ${unitLabel}</title></circle>`;
+      }
+    });
+    return (d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />` : "") + dots;
+  }
+
+  const tStart = fmtShortTime(pts[0].ts);
+  const tEnd = fmtShortTime(pts[pts.length - 1].ts);
+  const xLabels = `
+    <text x="${padL}" y="${H-5}" fill="#64748b" font-size="10">${tStart}</text>
+    <text x="${W-padR}" y="${H-5}" text-anchor="end" fill="#64748b" font-size="10">${tEnd}</text>
+  `;
+
+  svg.innerHTML = grid + buildPath(seriesA, "#818cf8") + buildPath(seriesB, "#22d3ee") + xLabels;
+
+  const lastA = seriesA[seriesA.length - 1];
+  const lastB = seriesB[seriesB.length - 1];
+  foot.innerHTML = `
+    <span>最新采样 (${tEnd})：卡A <strong>${lastA !== null && lastA !== undefined ? Math.round(lastA) + " " + unitLabel : "--"}</strong> · 卡B <strong>${lastB !== null && lastB !== undefined ? Math.round(lastB) + " " + unitLabel : "--"}</strong></span>
+    <span>共 ${pts.length} 个点（30s/点）</span>
+  `;
+}
+
+function renderHandovers(rows, totalCount) {
+  $("handoverCountSub").textContent = `累计 ${totalCount || 0} 次无感切换（展示最近 ${rows.length} 条）`;
+  const tb = $("handoverTbody");
+  if (!rows.length) {
+    tb.innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:18px;">暂无热切换记录</td></tr>`;
+    return;
+  }
+  tb.innerHTML = rows.map((h) => {
+    const slot = h.slot || "slot-a";
+    const sCls = slot === "slot-b" ? "cyan" : "indigo";
+    return `
+      <tr>
+        <td>${esc(fmtTs(h.ts))}</td>
+        <td><span class="pill ${sCls}">${esc(slotNameCn(slot))}</span></td>
+        <td><code>${esc(h.from || "cold-boot")}</code> → <strong style="color:#86efac;">${esc(h.to || "--")}</strong></td>
+        <td class="url-mono">${h.direct_url ? `<a href="${esc(h.direct_url)}" target="_blank">${esc(h.direct_url)}</a>` : "--"}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function refreshCluster() {
+  try {
+    const res = await fetch("/api/cluster/status", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    ui.lastCluster = data;
+
+    // Optionally enrich with direct Colab GPU VRAM/RAM/Disk telemetry (zero Aliyun traffic!)
+    await fetchDirectNodeStats(data.slots || []);
+
+    const onlineN = Number(data.online_slots || 0);
+    const totalN = Number(data.total_slots || 2);
+    const totalRun = Number(data.total_running || 0);
+    const totalQ = Number(data.total_queued || 0);
+
+    // Overall top badge
+    const pill = $("overallPill");
+    const dot = $("overallDot");
+    if (onlineN >= 2) {
+      pill.className = "pill green"; dot.className = "dot green";
+      $("overallText").textContent = `双卡满血在线 (${onlineN}/${totalN})`;
+    } else if (onlineN === 1) {
+      pill.className = "pill amber"; dot.className = "dot amber";
+      $("overallText").textContent = `单卡在线 · 卡B拉起中 (${onlineN}/${totalN})`;
+    } else {
+      pill.className = "pill red"; dot.className = "dot red";
+      $("overallText").textContent = `等待节点上线 (0/${totalN})`;
+    }
+    $("lastUpdatePill").textContent = `上次刷新：${fmtShortTime(Date.now() / 1000)}:${String(new Date().getSeconds()).padStart(2,"0")}`;
+
+    // KPI Cards
+    $("kpiOnlineVal").textContent = `${onlineN} / ${totalN}`;
+    $("kpiSlotBadge").textContent = onlineN >= 2 ? "双卡并行" : (onlineN === 1 ? "单卡兜底" : "离线");
+    $("kpiSlotBadge").className = `pill ${onlineN >= 2 ? "green" : (onlineN === 1 ? "amber" : "red")}`;
+    const onlineNames = (data.slots || []).filter((s) => s.online).map((s) => `${slotNameCn(s.slot)} (${s.node_id})`).join(" · ");
+    $("kpiOnlineSub").textContent = onlineNames || "当前无在线 Colab GPU，守护进程自动抢卡中";
+
+    $("kpiJobsVal").textContent = `${totalRun} 跑 · ${totalQ} 排`;
+    $("kpiJobsSub").textContent = totalRun + totalQ === 0
+      ? "全集群当前完全空闲，新任务即刻执行"
+      : `当前共 ${totalRun + totalQ} 个活跃与排队任务`;
+
+    const onlineList = (data.slots || []).filter((s) => s.online);
+    const minWait = onlineList.length ? Math.min(...onlineList.map((s) => Number(s.est_wait_sec || 0))) : null;
+    const maxWait = onlineList.length ? Math.max(...onlineList.map((s) => Number(s.est_wait_sec || 0))) : null;
+    $("kpiWaitVal").textContent = minWait !== null ? fmtDurSec(minWait) : "--";
+    $("kpiWaitSub").textContent = maxWait !== null && maxWait !== minWait
+      ? `最繁忙槽位预计清空：${fmtDurSec(maxWait)}`
+      : (onlineN === 1 ? "第二张 G4 上线后将自动 50/50 并行分流提速 2×" : "双卡负载均衡监控中");
+
+    $("kpiHandoversVal").textContent = `${data.handovers || 0} 次`;
+    const latestH = (data.recent_handovers && data.recent_handovers[0]) || null;
+    $("kpiHandoversSub").textContent = latestH
+      ? `最近切换：${fmtTs(latestH.ts)} (${latestH.to})`
+      : "策略：亲和优先 + 45m 空闲溢出";
+
+    renderSlots(data.slots || []);
+    renderRoutingPreview(data.routing_preview || {});
+    renderLineChart("queueChartSvg", "queueChartFoot", data.metrics_history || [], (sl) => (sl && sl.online ? Number(sl.queued || 0) : null), "任务");
+    renderLineChart("rttChartSvg", "rttChartFoot", data.metrics_history || [], (sl) => (sl && sl.online && sl.rtt_ms !== null && sl.rtt_ms !== undefined ? Number(sl.rtt_ms) : null), "ms");
+    renderHandovers(data.recent_handovers || [], data.handovers || 0);
+  } catch (e) {
+    console.warn("cluster refresh error:", e);
+    $("overallPill").className = "pill red";
+    $("overallDot").className = "dot red";
+    $("overallText").textContent = "控制面轮询异常";
+  }
+}
+
+$("refreshNowBtn").onclick = () => {
+  refreshCluster();
+  showToast("已刷新双卡集群实时状态");
+};
+$("autoToggleBtn").onclick = () => {
+  ui.autoRefresh = !ui.autoRefresh;
+  $("autoToggleBtn").classList.toggle("active", ui.autoRefresh);
+  $("autoToggleBtn").textContent = ui.autoRefresh ? "⏱ 自动刷新: 开 (5s)" : "⏸ 自动刷新: 已暂停";
+};
+$("unlockDirectBtn").onclick = async () => {
+  const tok = $("directTokenInput").value.trim();
+  if (!tok) { showToast("请先输入临时访问令牌 TOKEN"); return; }
+  ui.directToken = tok;
+  try { sessionStorage.setItem("h3_cluster_monitor_token", tok); } catch (_) {}
+  $("tokenUnlockBar").classList.add("hidden");
+  showToast("已解锁浏览器直连显存/磁盘深度遥测");
+  await refreshCluster();
+};
+
+(async () => {
+  await detectAuthToken();
+  await refreshCluster();
+  ui.timer = setInterval(() => {
+    if (ui.autoRefresh) refreshCluster();
+  }, 5000);
+})();
+</script>
+</body>
+</html>

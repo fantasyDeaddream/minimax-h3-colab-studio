@@ -271,6 +271,36 @@
   }
   .toast.show { display: block; }
   .hidden { display: none !important; }
+
+  /* Dual-G4 Cluster Control Bar */
+  .cluster-bar {
+    display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap;
+    padding: 10px 18px; background: linear-gradient(180deg, #101624, #0d121d);
+    border-bottom: 1px solid var(--border);
+  }
+  .cluster-slot-card {
+    flex: 1 1 260px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; min-width: 240px; transition: border-color .15s;
+  }
+  .cluster-slot-card.online { border-color: rgba(34,197,94,0.38); }
+  .cluster-slot-card.booting { border-color: rgba(245,158,11,0.45); }
+  .cluster-slot-card.offline { opacity: 0.72; }
+  .cluster-slot-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .cluster-slot-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .cluster-slot-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+  .cluster-slot-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+  .cluster-meta-strip {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-left: auto; font-size: 11px; color: var(--muted);
+  }
+  .badge.slot-a { color: #a5b4fc; border-color: rgba(99,102,241,0.45); background: rgba(99,102,241,0.14); font-weight: 600; }
+  .badge.slot-b { color: #67e8f9; border-color: rgba(34,211,238,0.45); background: rgba(34,211,238,0.14); font-weight: 600; }
+  .route-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(34,211,238,0.06); border: 1px solid rgba(34,211,238,0.28);
+    border-radius: 10px; padding: 8px 10px; font-size: 12px;
+  }
 </style>
 </head>
 <body>
@@ -280,13 +310,16 @@
   <div class="login-card">
     <div class="login-logo">
       <div class="logo-badge">H3</div>
-      <div><h1>MiniMax-H3 视频创作工作台</h1></div>
+      <div><h1>MiniMax-H3 & 超分插帧工作台</h1></div>
     </div>
-    <p>请输入本次 Colab 会话生成的临时随机令牌（TOKEN）以解锁工作台与 4K/60FPS 超分插帧引擎。</p>
+    <p>请输入<strong>用户名</strong>与本次会话的<strong>临时令牌（TOKEN）</strong>。不同用户的工作区与生成产物完全隔离，互不可见。</p>
+    <label class="field-label" for="usernameInput">用户名 (Username · 用于隔离个人产物)</label>
+    <input id="usernameInput" class="input-text" type="text" placeholder="如 alice、deaddream 或中文昵称..." autocomplete="username" maxlength="32" />
+    <div style="height: 10px;"></div>
     <label class="field-label" for="tokenInput">临时访问令牌 (TOKEN)</label>
     <input id="tokenInput" class="input-text" type="password" placeholder="粘贴本次会话随机 TOKEN..." autocomplete="off" />
     <div style="height: 14px;"></div>
-    <button id="loginBtn" class="btn-primary">登录工作台</button>
+    <button id="loginBtn" class="btn-primary">进入个人工作台</button>
     <div id="loginErr" class="login-err"></div>
   </div>
 </div>
@@ -295,7 +328,7 @@
 <div id="enhanceModal" class="modal-backdrop hidden">
   <div class="modal-card">
     <div class="modal-head">
-      <h3>✨ 二采超分 & 高帧率插帧</h3>
+      <h3>✨ 星光级扩散超分 & 高帧率插帧</h3>
       <button class="btn-sm" id="closeEnhanceModal">×</button>
     </div>
     <div class="section-hint" id="enhanceSourceDesc">目标视频：--</div>
@@ -303,10 +336,10 @@
     <div>
       <span class="field-label">目标画质（保持比例自动对齐）</span>
       <div class="seg-grid seg-4">
-        <button class="opt-btn cyan" data-mres="native"><span>原画质</span><span class="opt-sub">不超分</span></button>
+        <button class="opt-btn cyan" data-mres="native"><span>原画质</span><span class="opt-sub">仅修复/插帧</span></button>
         <button class="opt-btn cyan" data-mres="1080p"><span>1080P</span><span class="opt-sub">FHD</span></button>
-        <button class="opt-btn cyan" data-mres="1440p"><span>1440P</span><span class="opt-sub">2K</span></button>
-        <button class="opt-btn cyan active" data-mres="2160p"><span>2160P</span><span class="opt-sub">4K</span></button>
+        <button class="opt-btn cyan active" data-mres="1440p"><span>1440P</span><span class="opt-sub">2K</span></button>
+        <button class="opt-btn cyan" data-mres="2160p"><span>2160P</span><span class="opt-sub">4K</span></button>
       </div>
     </div>
 
@@ -322,12 +355,17 @@
 
     <div class="seg-grid seg-2">
       <div>
-        <span class="field-label">超分引擎</span>
+        <span class="field-label">超分引擎（开源星光平替 / 极速）</span>
         <select id="modalSrModel" class="select-box">
-          <option value="realesrgan_anime">Real-ESRGAN anime6B（动漫/二次元首选）</option>
+          <option value="seedvr2_7b">SeedVR2-7B（星光级扩散重构·最强）</option>
+          <option value="seedvr2_3b">SeedVR2-3B（轻量星光级扩散）</option>
+          <option value="flashvsr_plus">FlashVSR+（极速流式扩散·4K无分块）</option>
+          <option value="flashvsr_turbo">FlashVSR+ Turbo（超快流式扩散）</option>
           <option value="realesrgan_x2">Real-ESRGAN x2plus（写实柔和 2×）</option>
           <option value="realesrgan_x4">Real-ESRGAN x4plus（写实影视 4×）</option>
+          <option value="realesrgan_anime">Real-ESRGAN anime6B（动漫/二次元）</option>
           <option value="lanczos">Lanczos 快速锐化（无 AI 超分）</option>
+          <option value="none">关闭超分（仅做插帧）</option>
         </select>
       </div>
       <div>
@@ -335,14 +373,57 @@
         <select id="modalVfiModel" class="select-box">
           <option value="rife">RIFE v4.25 AI 深度光流（推荐）</option>
           <option value="ffmpeg_mci">FFmpeg MCI 传统光流</option>
+          <option value="none">关闭插帧（保持原帧率）</option>
         </select>
       </div>
     </div>
 
-    <div class="section-hint">注：原视频将完整保留，增强后的新视频保留原始 32 kHz 立体声音轨并作为独立卡片出现在画廊中。</div>
+    <div class="seg-grid seg-2">
+      <div>
+        <span class="field-label">细节锐度 (0.0–5.0)：<strong id="modalSharpVal">1.0</strong></span>
+        <input id="modalSharpRange" type="range" min="0" max="5" step="0.5" value="1.0" style="width:100%; accent-color:var(--accent-2);" />
+      </div>
+      <div>
+        <span class="field-label">色彩保真（SeedVR2）</span>
+        <select id="modalColorCorr" class="select-box">
+          <option value="lab">LAB 感知保真（推荐）</option>
+          <option value="wavelet">Wavelet 小波保真</option>
+          <option value="adain">AdaIN 风格对齐</option>
+          <option value="none">关闭色彩校正</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-hint">注：扩散超分将在原生 24FPS 下运行后再串联 RIFE 插帧，提速 2.5× 且完整保留原始立体声音轨。</div>
     <div class="modal-foot">
       <button class="btn-sm" id="cancelEnhanceBtn">取消</button>
-      <button class="btn-primary" id="confirmEnhanceBtn" style="width:auto; padding:9px 20px;">开始二采增强</button>
+      <button class="btn-primary" id="confirmEnhanceBtn" style="width:auto; padding:9px 20px;">开始增强处理</button>
+    </div>
+  </div>
+</div>
+
+<!-- API Integration Quick-Copy Modal -->
+<div id="apiModal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:680px; max-height:88vh; overflow-y:auto;">
+    <div class="modal-head">
+      <h3>🔌 本地直调 API 接入指南</h3>
+      <button class="btn-sm" id="closeApiModal">×</button>
+    </div>
+    <div class="section-hint">
+      所有接口均采用 <code>Authorization: Bearer &lt;STUDIO_TOKEN&gt;</code> 鉴权。可直接打开交互式 OpenAPI 文档调试：
+      <a id="apiDocsLink" href="/docs" target="_blank" style="color:#67e8f9; font-weight:700;">/docs (Swagger UI)</a>
+    </div>
+    <div id="apiH3Block">
+      <span class="field-label">1. MiniMax-H3 原生兼容 API（对齐官方 /v1/video_generation）</span>
+      <pre id="apiH3Snippet" style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:11.5px; overflow-x:auto; margin:0; line-height:1.5; color:#cbd5e1;"></pre>
+    </div>
+    <div>
+      <span class="field-label">2. 超分插帧统一 API（SeedVR2-7B / FlashVSR+ / RIFE v4.25）</span>
+      <pre id="apiEnhanceSnippet" style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:11.5px; overflow-x:auto; margin:0; line-height:1.5; color:#cbd5e1;"></pre>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-sm accent" id="copyApiSnippetsBtn">复制全部调用示例</button>
+      <a class="btn-sm gold" href="/docs" target="_blank" style="text-decoration:none;">打开 Swagger /docs</a>
     </div>
   </div>
 </div>
@@ -351,13 +432,14 @@
 <div id="app" class="app hidden">
   <header>
     <div class="brand">
-      <div class="logo-badge">H3</div>
+      <div class="logo-badge" id="brandBadge">H3</div>
       <div>
-        <div class="brand-title">MiniMax-H3 Studio · 4K/60FPS</div>
-        <div class="brand-sub" id="modelStatusSub">原生音视频生成 + RIFE v4.25 + Real-ESRGAN 超分插帧</div>
+        <div class="brand-title" id="brandTitle">MiniMax-H3 & Diffusion VSR Studio</div>
+        <div class="brand-sub" id="modelStatusSub">原生音视频生成 + SeedVR2 / FlashVSR+ / RIFE v4.25 超分插帧</div>
       </div>
     </div>
     <div class="telemetry">
+      <span class="pill" style="border-color:rgba(99,102,241,0.45); color:#c7d2fe;">👤 <strong id="userBadge">--</strong></span>
       <span class="pill"><span id="modelDot" class="dot"></span><span id="modelBadge">模型检查中...</span></span>
       <span class="pill" id="gpuPill">GPU: --</span>
       <span class="pill" id="ramPill">RAM: --</span>
@@ -365,13 +447,23 @@
       <span class="pill"><span id="driveDot" class="dot"></span><span id="driveBadge">Drive: --</span></span>
       <button class="btn-sm" id="preloadFlBtn" title="切换到文生视频/首尾帧模型">切至 FL2VA</button>
       <button class="btn-sm" id="preloadRefBtn" title="切换到全能参考/视频编辑模型">切至 Ref2VA</button>
-      <button class="btn-sm danger" id="logoutBtn">退出</button>
+      <button class="btn-sm accent" id="openApiModalBtn" title="展开/折叠工作台 API 本地直调使用说明">🔌 API 使用说明</button>
+      <button class="btn-sm danger" id="logoutBtn">切换用户/退出</button>
     </div>
   </header>
 
+  <!-- Dual-G4 Cluster Status Strip (visible only in Portal v2 Cluster Mode) -->
+  <div id="clusterBar" class="cluster-bar hidden">
+    <div id="clusterSlotsWrap" style="display:flex; gap:10px; flex-wrap:wrap; flex:1;"></div>
+    <div class="cluster-meta-strip">
+      <span class="pill" style="border-color:rgba(34,211,238,0.35); color:#67e8f9;">⚡ 媒体上传/下载 100% 直连 Colab（零阿里云流量）</span>
+      <a class="btn-sm" href="/cluster" target="_blank" style="text-decoration:none;">📊 双卡监控大屏</a>
+    </div>
+  </div>
+
   <div class="workspace">
-    <!-- Left Controls -->
-    <aside class="sidebar">
+    <!-- Left Controls: Full Mode (H3 + Postprocess) -->
+    <aside class="sidebar" id="fullSidebar">
       <div class="mode-tabs">
         <button class="mode-tab active" data-mode="t2va">文生视频</button>
         <button class="mode-tab" data-mode="fl2va">首尾帧 / 关键帧</button>
@@ -474,9 +566,13 @@
         </div>
         <div class="seg-grid seg-2">
           <select id="srModelSelect" class="select-box" title="超分模型">
-            <option value="realesrgan_anime">超分: Real-ESRGAN 动漫6B</option>
+            <option value="seedvr2_7b">超分: SeedVR2-7B (星光级扩散)</option>
+            <option value="seedvr2_3b">超分: SeedVR2-3B (轻量扩散)</option>
+            <option value="flashvsr_plus">超分: FlashVSR+ (极速流式扩散)</option>
+            <option value="flashvsr_turbo">超分: FlashVSR+ Turbo</option>
             <option value="realesrgan_x2">超分: Real-ESRGAN 写实x2</option>
             <option value="realesrgan_x4">超分: Real-ESRGAN 写实x4</option>
+            <option value="realesrgan_anime">超分: Real-ESRGAN 动漫6B</option>
             <option value="lanczos">超分: Lanczos 快速锐化</option>
           </select>
           <select id="vfiModelSelect" class="select-box" title="插帧引擎">
@@ -540,16 +636,146 @@
         </div>
       </div>
 
+      <!-- Cluster Routing Control (visible in Portal v2 Cluster Mode) -->
+      <div id="clusterRouteBox" class="route-box hidden">
+        <div style="min-width:0;">
+          <div style="font-weight:700; color:#67e8f9; font-size:12px;">🔀 双卡智能调度（亲和优先 + 空闲溢出）</div>
+          <div id="routePreviewHint" class="section-hint" style="margin-top:2px;">自动路由就绪</div>
+        </div>
+        <select id="slotOverrideSelect" class="select-box" style="width:auto; min-width:132px; padding:5px 8px; font-size:11.5px;">
+          <option value="auto">自动路由 (推荐)</option>
+          <option value="slot-a">强制卡A (slot-a)</option>
+          <option value="slot-b">强制卡B (slot-b)</option>
+        </select>
+      </div>
+
       <button id="generateBtn" class="btn-primary" style="padding:14px; font-size:14px;">
         开始生成
       </button>
     </aside>
 
+    <!-- Left Controls: Standalone Enhance-Only Mode Workbench -->
+    <aside class="sidebar hidden" id="enhanceOnlySidebar">
+      <div class="section enhance-box">
+        <div class="section-head">
+          <span class="section-title" style="color:#67e8f9;">✨ 独立扩散超分 & 插帧专机</span>
+          <span class="section-hint">已跳过 134GB H3，低显存秒启</span>
+        </div>
+        <div class="dropzone" id="soloVideoZone" style="min-height:118px;">
+          <input type="file" id="soloVideoInput" accept="video/*" class="hidden" />
+          <div id="soloVideoContent">
+            <div style="font-size:24px;">📤</div>
+            <div class="section-hint" style="margin-top:6px;">点击上传源视频 MP4 / MOV（支持直传 API 或网页）</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <span class="section-title">扩散超分引擎（星光级开源平替）</span>
+          <span class="section-hint">自动释放显存</span>
+        </div>
+        <select id="soloSrModel" class="select-box">
+          <option value="seedvr2_7b">SeedVR2-7B（星光级扩散重构·最强画质）</option>
+          <option value="seedvr2_3b">SeedVR2-3B（轻量扩散·L4/T4 友好）</option>
+          <option value="flashvsr_plus">FlashVSR+（极速流式扩散·单卡 4K 无分块）</option>
+          <option value="flashvsr_turbo">FlashVSR+ Turbo（超快流式扩散）</option>
+          <option value="realesrgan_x2">Real-ESRGAN x2plus（写实柔和极速 2×）</option>
+          <option value="realesrgan_x4">Real-ESRGAN x4plus（写实影视 4×）</option>
+          <option value="realesrgan_anime">Real-ESRGAN anime6B（动漫/二次元）</option>
+          <option value="lanczos">Lanczos 快速锐化</option>
+          <option value="none">关闭超分（仅做插帧）</option>
+        </select>
+        <div class="inline-row" style="margin-top:10px;">
+          <span class="section-hint" style="white-space:nowrap;">细节锐度</span>
+          <input id="soloSharpRange" type="range" min="0" max="5" step="0.5" value="1.0" />
+          <span id="soloSharpVal" style="width:32px; text-align:right; font-weight:700;">1.0</span>
+        </div>
+        <div class="inline-row">
+          <span class="section-hint" style="white-space:nowrap;">色彩保真</span>
+          <select id="soloColorCorr" class="select-box">
+            <option value="lab">LAB 感知保真（推荐）</option>
+            <option value="wavelet">Wavelet 小波保真</option>
+            <option value="adain">AdaIN 风格对齐</option>
+            <option value="none">关闭色彩校正</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span class="section-title">目标分辨率 & 帧率</span></div>
+        <div class="seg-grid seg-4" style="margin-bottom:8px;">
+          <button class="opt-btn cyan" data-sres="native"><span>原画质</span><span class="opt-sub">纯修复</span></button>
+          <button class="opt-btn cyan" data-sres="1080p"><span>1080P</span><span class="opt-sub">FHD</span></button>
+          <button class="opt-btn cyan active" data-sres="1440p"><span>1440P</span><span class="opt-sub">2K</span></button>
+          <button class="opt-btn cyan" data-sres="2160p"><span>2160P</span><span class="opt-sub">4K</span></button>
+        </div>
+        <div class="seg-grid seg-4" style="margin-bottom:8px;">
+          <button class="opt-btn cyan" data-sfps="24"><span>24 FPS</span><span class="opt-sub">原帧率</span></button>
+          <button class="opt-btn cyan" data-sfps="30"><span>30 FPS</span><span class="opt-sub">标准</span></button>
+          <button class="opt-btn cyan" data-sfps="50"><span>50 FPS</span><span class="opt-sub">广电</span></button>
+          <button class="opt-btn cyan active" data-sfps="60"><span>60 FPS</span><span class="opt-sub">满帧</span></button>
+        </div>
+        <select id="soloVfiModel" class="select-box">
+          <option value="rife">插帧: Practical-RIFE v4.25 AI 深度光流（推荐）</option>
+          <option value="ffmpeg_mci">插帧: FFmpeg 传统光流</option>
+          <option value="none">插帧: 关闭（仅超分，保持原帧率）</option>
+        </select>
+      </div>
+
+      <button id="soloEnhanceBtn" class="btn-primary" style="padding:14px; font-size:14px;">
+        开始超分插帧处理
+      </button>
+    </aside>
+
     <!-- Right Queue & Gallery -->
     <main class="main">
+      <!-- Embedded Live-Variable API Usage Guide Panel -->
+      <section class="section enhance-box" id="apiGuidePanel">
+        <div class="section-head" style="margin-bottom:6px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="section-title" style="color:#67e8f9; font-size:13px;">🔌 API 本地直调使用说明（自动替换当前绑定网址变量）</span>
+            <span class="badge uhd">支持 H3 生视频 / 超分 / 插帧 / 任意组合</span>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <a id="inlineDocsLink" class="btn-sm gold" href="/docs" target="_blank" style="text-decoration:none;">Swagger /docs</a>
+            <button class="btn-sm" id="toggleApiGuideBtn">收起说明</button>
+          </div>
+        </div>
+        <div id="apiGuideBody">
+          <div style="display:grid; grid-template-columns: 1.5fr 1fr auto; gap:8px; align-items:end; margin:8px 0 10px;">
+            <div>
+              <span class="field-label" style="margin-bottom:4px;">当前绑定 API 网址变量 (<code>BASE_URL</code> · 自动同步，支持手动修改预览)</span>
+              <input id="apiBaseUrlInput" class="input-text" style="padding:7px 10px; font-size:12px; font-family:monospace;" value="" />
+            </div>
+            <div>
+              <span class="field-label" style="margin-bottom:4px;">鉴权令牌 & 隔离用户 (<code>Bearer TOKEN</code> · <code>X-Studio-User</code>)</span>
+              <div style="display:flex; gap:6px;">
+                <input id="apiTokenPreview" class="input-text" style="padding:7px 10px; font-size:12px; font-family:monospace;" readonly value="" />
+                <button class="btn-sm" id="toggleApiTokenBtn" title="显示或隐藏完整 TOKEN">显示</button>
+              </div>
+            </div>
+            <button class="btn-sm accent" id="copyInlineApiBtn" style="height:34px;">复制当前示例</button>
+          </div>
+
+          <div class="chip-row" id="apiComboTabs" style="margin-top:0; margin-bottom:8px;">
+            <button class="btn-sm accent" data-apicombo="h3_only">① 纯 H3 原生生视频</button>
+            <button class="btn-sm" data-apicombo="h3_combo">② H3 + 超分 + 插帧（任意组合）</button>
+            <button class="btn-sm" data-apicombo="sr_only">③ 仅超分（不插帧）</button>
+            <button class="btn-sm" data-apicombo="vfi_only">④ 仅插帧（不超分）</button>
+            <button class="btn-sm" data-apicombo="sr_vfi">⑤ 超分 + 插帧组合</button>
+          </div>
+
+          <pre id="inlineApiCode" style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:11.5px; overflow-x:auto; margin:0; line-height:1.55; color:#cbd5e1; max-height:260px;"></pre>
+          <div class="section-hint" style="margin-top:6px;">
+            说明：H3 接口完全兼容官方 <code>/v1/video_generation</code>、<code>/v1/query/video_generation</code>、<code>/v1/files/retrieve</code> 规范；超分插帧统一走 <code>/v1/enhance/*</code>；携带 <code>X-Studio-User: &lt;你的用户名&gt;</code> 后，API 提交的任务会自动归入你的专属画廊且与其他用户完全隔离。
+          </div>
+        </div>
+      </section>
+
       <div class="gallery-head">
         <div>
-          <h2 style="margin:0; font-size:17px;">生成队列与作品画廊</h2>
+          <h2 style="margin:0; font-size:17px;">我的专属队列与作品画廊</h2>
           <div class="section-hint" id="queueSummary">当前无排队任务</div>
         </div>
         <div class="filter-pills">
@@ -575,6 +801,21 @@ const RES_TABLE = {
 
 const state = {
   authenticated: false,
+  username: "",
+  token: "",
+  clusterMode: false,
+  clusterMeta: null,
+  clusterSlots: {},
+  slotDetails: {},
+  lastClusterPoll: 0,
+  fl2vaSlot: null,
+  ref2vaSlot: null,
+  slotOverride: "auto",
+  studioMode: "full",
+  apiInfo: null,
+  apiCombo: "h3_only",
+  apiBaseUrlManual: false,
+  apiTokenVisible: false,
   mode: "t2va",
   resolution: "768p",
   aspect: "16:9",
@@ -591,9 +832,12 @@ const state = {
   driveMounted: false,
   jobs: [],
   pollTimer: null,
-  modalTarget: null, // { type: "job"|"asset", id, label }
-  modalRes: "2160p",
-  modalFps: 60
+  modalTarget: null, // { type: "job"|"asset", id, label, slot }
+  modalRes: "1440p",
+  modalFps: 60,
+  soloVideo: null,
+  soloRes: "1440p",
+  soloFps: 60
 };
 
 const $ = (id) => document.getElementById(id);
@@ -604,6 +848,54 @@ function showToast(msg, ms = 3200) {
   t.classList.add("show");
   clearTimeout(t._tm);
   t._tm = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+function slotShortLabel(slot) {
+  if (slot === "slot-a") return "卡A";
+  if (slot === "slot-b") return "卡B";
+  return slot || "GPU";
+}
+
+function slotFullLabel(slot, prefFam) {
+  const fam = (prefFam || (slot === "slot-b" ? "ref2va" : "fl2va")).toUpperCase();
+  if (slot === "slot-a") return `卡A · slot-a (${fam} 主力)`;
+  if (slot === "slot-b") return `卡B · slot-b (${fam} 主力)`;
+  return `${slot || "GPU"} (${fam})`;
+}
+
+function formatWaitSec(sec) {
+  const s = Number(sec || 0);
+  if (s <= 5) return "空闲就绪";
+  if (s < 60) return `约 ${Math.round(s)}s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `约 ${m} 分钟`;
+  const h = (m / 60).toFixed(1);
+  return `约 ${h} 小时`;
+}
+
+function getOnlineSlots() {
+  return Object.values(state.clusterSlots || {})
+    .filter((s) => s && s.online && s.direct_url)
+    .sort((a, b) => String(a.slot).localeCompare(String(b.slot)));
+}
+
+function getSlotDirectUrl(slotOrUrl) {
+  if (!state.clusterMode) return "";
+  if (slotOrUrl && /^https?:\/\//i.test(String(slotOrUrl))) {
+    return String(slotOrUrl).replace(/\/+$/, "");
+  }
+  const slotObj = slotOrUrl ? state.clusterSlots[slotOrUrl] : null;
+  if (slotObj && slotObj.direct_url) return String(slotObj.direct_url).replace(/\/+$/, "");
+  const live = getOnlineSlots();
+  return live.length ? String(live[0].direct_url).replace(/\/+$/, "") : "";
+}
+
+function nodeMediaUrl(slotOrUrl, path) {
+  if (!state.clusterMode) return path;
+  const base = getSlotDirectUrl(slotOrUrl);
+  if (!base) return path;
+  const sep = path.includes("?") ? "&" : "?";
+  return `${base}${path}${sep}token=${encodeURIComponent(state.token || "")}&user=${encodeURIComponent(state.username || "default")}`;
 }
 
 async function apiFetch(url, opts = {}) {
@@ -619,29 +911,221 @@ async function apiFetch(url, opts = {}) {
   return data;
 }
 
-function setAuth(ok) {
+async function nodeFetch(slotOrUrl, path, opts = {}) {
+  if (!state.clusterMode) return apiFetch(path, opts);
+  const base = getSlotDirectUrl(slotOrUrl);
+  if (!base) throw new Error("当前暂无在线 Colab GPU 节点，请稍候自动拉起");
+  const hdrs = new Headers(opts.headers || {});
+  if (state.token) hdrs.set("Authorization", `Bearer ${state.token}`);
+  if (state.username) hdrs.set("X-Studio-User", encodeURIComponent(state.username));
+  const res = await fetch(`${base}${path}`, { ...opts, credentials: "omit", headers: hdrs });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
+  if (res.status === 401) {
+    throw new Error(data.detail || "节点 TOKEN 鉴权失败，请重新登录");
+  }
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+async function refreshClusterStatus(force = false) {
+  const now = Date.now();
+  if (!force && state.clusterMode && now - state.lastClusterPoll < 14000) {
+    return state.clusterMeta;
+  }
+  try {
+    const res = await fetch("/api/cluster/status", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.cluster_v2) {
+      state.clusterMode = true;
+      state.clusterMeta = data;
+      state.lastClusterPoll = now;
+      const nextMap = {};
+      for (const s of (data.slots || [])) {
+        nextMap[s.slot] = s;
+      }
+      state.clusterSlots = nextMap;
+      if ($("clusterBar")) $("clusterBar").classList.remove("hidden");
+      if ($("clusterRouteBox")) $("clusterRouteBox").classList.remove("hidden");
+      renderClusterBar();
+      updateRoutePreview();
+      return data;
+    }
+  } catch (_) {}
+  return null;
+}
+
+async function pickRouteFromPortal(mode, preferSlot = "") {
+  const q = new URLSearchParams({ mode: mode || "fl2va" });
+  if (preferSlot) q.set("prefer_slot", preferSlot);
+  const hdrs = {};
+  if (state.token) hdrs["Authorization"] = `Bearer ${state.token}`;
+  const res = await apiFetch(`/api/route/pick?${q.toString()}`, { headers: hdrs });
+  if (!res.ok || !res.slot || !res.direct_url) {
+    throw new Error(res.error || "当前暂无可用 GPU 节点");
+  }
+  if (!state.clusterSlots[res.slot]) {
+    state.clusterSlots[res.slot] = { slot: res.slot, online: true, direct_url: res.direct_url };
+  } else {
+    state.clusterSlots[res.slot].direct_url = res.direct_url;
+    state.clusterSlots[res.slot].online = true;
+  }
+  return res;
+}
+
+async function resolveUploadSlot(modeHint) {
+  if (!state.clusterMode) return { slot: null, reason: "" };
+  const m = modeHint || state.mode || "fl2va";
+  if (m === "fl2va" && state.fl2vaSlot && state.clusterSlots[state.fl2vaSlot]?.online) {
+    return { slot: state.fl2vaSlot, reason: `首尾帧粘性绑定 ${slotShortLabel(state.fl2vaSlot)}` };
+  }
+  if (m === "ref2va" && state.ref2vaSlot && state.clusterSlots[state.ref2vaSlot]?.online) {
+    return { slot: state.ref2vaSlot, reason: `参考素材粘性绑定 ${slotShortLabel(state.ref2vaSlot)}` };
+  }
+  if (m !== "enhance" && state.slotOverride && state.slotOverride !== "auto") {
+    const ov = state.clusterSlots[state.slotOverride];
+    if (ov && ov.online && ov.direct_url) {
+      return { slot: ov.slot, direct_url: ov.direct_url, reason: `手动指定 ${slotShortLabel(ov.slot)}` };
+    }
+  }
+  return await pickRouteFromPortal(m);
+}
+
+function renderClusterBar() {
+  if (!state.clusterMode || !$("clusterSlotsWrap")) return;
+  const slots = Object.values(state.clusterSlots || {}).sort((a, b) => String(a.slot).localeCompare(String(b.slot)));
+  const wrap = $("clusterSlotsWrap");
+  wrap.innerHTML = "";
+  for (const s of slots) {
+    const det = state.slotDetails[s.slot]?.system || {};
+    const online = Boolean(s.online && s.direct_url);
+    const modelState = det.model_state || s.model_state || (online ? "loading" : "offline");
+    const loadedFam = (det.loaded_family || s.loaded_family || "").toUpperCase();
+    const runCnt = det.running_jobs ?? s.running_jobs ?? 0;
+    const qCnt = det.queued_jobs ?? s.queued_jobs ?? 0;
+    const estWait = s.est_wait_sec ?? (det.est_wait_sec ?? 0);
+    const dotCls = online ? (modelState === "ready" ? "green" : "amber") : (s.phase === "provisioning" || s.phase === "booting" ? "amber" : "");
+    const cardCls = online ? (modelState === "ready" ? "online" : "booting") : (s.phase === "provisioning" || s.phase === "booting" ? "booting" : "offline");
+    const vramTxt = det.vram_total_gb ? `VRAM ${det.vram_used_gb}/${det.vram_total_gb}G` : (s.probe_rtt_ms ? `RTT ${s.probe_rtt_ms}ms` : "");
+    const nodeTxt = s.node_id ? `${s.node_id}` : "待分配";
+    const subTxt = online
+      ? `${nodeTxt} · ${loadedFam ? loadedFam + " 常驻" : modelState}${vramTxt ? " · " + vramTxt : ""}${det.draining ? " · 20h迁移中" : ""}`
+      : (s.status_message || "等待拉起第二张 G4...");
+
+    const el = document.createElement("div");
+    el.className = `cluster-slot-card ${cardCls}`;
+    el.innerHTML = `
+      <div class="cluster-slot-left">
+        <span class="dot ${dotCls}"></span>
+        <div style="min-width:0;">
+          <div class="cluster-slot-title">
+            <span>${slotFullLabel(s.slot, s.preferred_family)}</span>
+            ${online ? `<span class="badge ${s.slot === 'slot-a' ? 'slot-a' : 'slot-b'}">${modelState === 'ready' ? '在线直连' : modelState}</span>` : `<span class="badge">${s.phase || '离线'}</span>`}
+          </div>
+          <div class="cluster-slot-sub" title="${subTxt}">${subTxt}</div>
+        </div>
+      </div>
+      <div class="cluster-slot-right">
+        <span class="badge ${online ? (runCnt + qCnt === 0 ? 'ok' : 'run') : ''}">${online ? `运行 ${runCnt} · 排队 ${qCnt}` : '未就绪'}</span>
+        <span class="section-hint">${online ? formatWaitSec(estWait) : '自动抢卡中'}</span>
+      </div>
+    `;
+    wrap.appendChild(el);
+  }
+}
+
+function updateRoutePreview() {
+  if (!state.clusterMode || !$("routePreviewHint")) return;
+  const hintEl = $("routePreviewHint");
+  const mode = state.mode || "t2va";
+  if (mode === "fl2va" && (state.firstFrame || state.lastFrame) && state.fl2vaSlot) {
+    hintEl.textContent = `已上传首尾帧 → 粘性直连 ${slotShortLabel(state.fl2vaSlot)}（免重复传图）`;
+    return;
+  }
+  if (mode === "ref2va" && state.references.length > 0 && state.ref2vaSlot) {
+    hintEl.textContent = `已上传 ${state.references.length} 个参考素材 → 粘性直连 ${slotShortLabel(state.ref2vaSlot)}`;
+    return;
+  }
+  if (state.slotOverride && state.slotOverride !== "auto") {
+    const ov = state.clusterSlots[state.slotOverride];
+    hintEl.textContent = ov && ov.online
+      ? `手动锁定 → 直连 ${slotShortLabel(ov.slot)} (${ov.node_id || ov.slot})`
+      : `手动指定 ${slotShortLabel(state.slotOverride)} 当前离线，提交时将自动回退在线节点`;
+    return;
+  }
+  const fam = mode === "ref2va" ? "ref2va" : "fl2va";
+  const online = getOnlineSlots();
+  if (!online.length) {
+    hintEl.textContent = "等待 Colab G4 节点上线...";
+    return;
+  }
+  const native = online.find((s) => s.preferred_family === fam) || online.find((s) => s.loaded_family === fam);
+  const other = online.find((s) => s !== native);
+  if (native && other && Number(native.est_wait_sec || 0) >= 2700 && (other.running_jobs === 0 && other.queued_jobs === 0 || Number(other.est_wait_sec || 0) <= 600)) {
+    hintEl.textContent = `空闲溢出 → 预计直连 ${slotShortLabel(other.slot)}（亲和槽位预计排队 ${Math.round(Number(native.est_wait_sec)/60)}m）`;
+  } else if (native) {
+    hintEl.textContent = `亲和命中 → 预计直连 ${slotShortLabel(native.slot)}（${fam.toUpperCase()} 零热切 · ${formatWaitSec(native.est_wait_sec)}）`;
+  } else {
+    hintEl.textContent = `单卡过渡 → 预计直连 ${slotShortLabel(online[0].slot)}（${online[0].node_id || online[0].slot}）`;
+  }
+}
+
+function setAuth(ok, username = "", token = "") {
   state.authenticated = ok;
+  if (ok && username) state.username = username;
+  if (ok && token) state.token = token;
+  if (!ok) {
+    state.username = "";
+    state.token = "";
+    state.jobs = [];
+    state.slotDetails = {};
+    state.firstFrame = null;
+    state.lastFrame = null;
+    state.fl2vaSlot = null;
+    state.references = [];
+    state.ref2vaSlot = null;
+    state.soloVideo = null;
+    cardDomMap.clear();
+    if ($("gallery")) $("gallery").innerHTML = "";
+  }
   $("loginOverlay").classList.toggle("hidden", ok);
   $("app").classList.toggle("hidden", !ok);
   if (ok) {
+    $("userBadge").textContent = state.username || "default";
     refreshAll();
-    if (!state.pollTimer) state.pollTimer = setInterval(refreshAll, 2500);
+    const intervalMs = state.clusterMode ? 3500 : 2500;
+    if (!state.pollTimer) state.pollTimer = setInterval(refreshAll, intervalMs);
   } else {
     if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
   }
 }
 
-async function doLogin(token) {
+async function doLogin(token, username) {
   $("loginErr").textContent = "";
+  const u = (username || "").trim();
+  const t = (token || "").trim();
+  if (!u) {
+    $("loginErr").textContent = "请输入用户名（用于隔离不同用户的任务与生成产物）";
+    $("usernameInput").focus();
+    return;
+  }
+  if (!t) {
+    $("loginErr").textContent = "请输入本次会话的临时访问令牌 (TOKEN)";
+    $("tokenInput").focus();
+    return;
+  }
   $("loginBtn").disabled = true;
   try {
-    await apiFetch("/api/auth/login", {
+    const res = await apiFetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token })
+      body: JSON.stringify({ token: t, username: u })
     });
-    setAuth(true);
-    showToast("令牌验证通过，欢迎回到 MiniMax-H3 工作台");
+    try { localStorage.setItem("h3_last_username", res.username || u); } catch {}
+    setAuth(true, res.username || u, res.token || t);
+    showToast(`欢迎 ${res.username || u}，已进入${state.clusterMode ? "双卡直连集群" : "个人隔离"}工作台`);
   } catch (e) {
     $("loginErr").textContent = e.message;
   } finally {
@@ -650,29 +1134,46 @@ async function doLogin(token) {
 }
 
 async function bootAuth() {
+  // Detect Portal v2 multi-slot cluster mode before authenticating
+  await refreshClusterStatus(true);
+
   const params = new URLSearchParams(window.location.search);
   const urlToken = params.get("token");
+  const urlUser = params.get("user") || params.get("username");
+  let savedUser = "";
+  try { savedUser = localStorage.getItem("h3_last_username") || ""; } catch {}
+  if (savedUser && !$("usernameInput").value) $("usernameInput").value = savedUser;
+
   if (urlToken) {
     window.history.replaceState({}, document.title, window.location.pathname);
     $("tokenInput").value = urlToken;
-    await doLogin(urlToken);
+    if (urlUser) {
+      $("usernameInput").value = urlUser;
+      await doLogin(urlToken, urlUser);
+      return;
+    }
+    setAuth(false);
+    $("loginErr").textContent = "已自动填入本次会话 TOKEN，请输入你的用户名后登录";
+    $("usernameInput").focus();
     return;
   }
   try {
     const res = await fetch("/api/auth/status", { credentials: "same-origin" });
     const data = await res.json();
-    setAuth(Boolean(data.authenticated));
+    setAuth(Boolean(data.authenticated), data.username || "", data.token || "");
   } catch {
     setAuth(false);
   }
 }
 
-$("loginBtn").onclick = () => doLogin($("tokenInput").value.trim());
+$("loginBtn").onclick = () => doLogin($("tokenInput").value, $("usernameInput").value);
+$("usernameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 $("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 $("logoutBtn").onclick = async () => {
   await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
   $("tokenInput").value = "";
   setAuth(false);
+  $("usernameInput").focus();
 };
 
 /* Mode & Form Sync */
@@ -698,8 +1199,16 @@ document.querySelectorAll(".mode-tab").forEach((btn) => {
     $("fl2vaSection").classList.toggle("hidden", state.mode !== "fl2va");
     $("ref2vaSection").classList.toggle("hidden", state.mode !== "ref2va");
     updateGenerateLabel();
+    updateRoutePreview();
   };
 });
+
+if ($("slotOverrideSelect")) {
+  $("slotOverrideSelect").onchange = (e) => {
+    state.slotOverride = e.target.value || "auto";
+    updateRoutePreview();
+  };
+}
 
 document.querySelectorAll("[data-res]").forEach((btn) => {
   btn.onclick = () => {
@@ -802,14 +1311,24 @@ $("fillDemoPrompt").onclick = () => {
   $("promptInput").dispatchEvent(new Event("input"));
 };
 
-/* Upload Helpers */
-async function uploadFile(file, kind) {
+/* Upload Helpers (Direct Browser -> Colab Data Plane in Cluster Mode) */
+async function uploadFile(file, kind, targetMode = null) {
+  const modeHint = targetMode || state.mode || "fl2va";
+  const route = await resolveUploadSlot(modeHint);
   const fd = new FormData();
   fd.append("file", file);
   fd.append("kind", kind);
-  showToast(`正在上传 ${file.name}...`);
-  const res = await apiFetch("/api/upload", { method: "POST", body: fd });
-  showToast(`上传成功：${res.filename}`);
+  const slotTag = route.slot ? `直传 ${slotShortLabel(route.slot)} ` : "";
+  showToast(`正在${slotTag}上传 ${file.name}...`);
+  const res = await nodeFetch(route.slot, "/api/upload", { method: "POST", body: fd });
+  if (route.slot) {
+    res._slot = route.slot;
+    if (res.preview_url) res.preview_url = nodeMediaUrl(route.slot, res.preview_url);
+    if (modeHint === "fl2va") state.fl2vaSlot = route.slot;
+    else if (modeHint === "ref2va") state.ref2vaSlot = route.slot;
+    updateRoutePreview();
+  }
+  showToast(`上传成功${route.slot ? `（直连 ${slotShortLabel(route.slot)}）` : ""}：${res.filename}`);
   return res;
 }
 
@@ -830,6 +1349,10 @@ function renderKeyframe(slot) {
   clr.onclick = (e) => {
     e.stopPropagation();
     if (slot === "first") state.firstFrame = null; else state.lastFrame = null;
+    if (!state.firstFrame && !state.lastFrame) {
+      state.fl2vaSlot = null;
+      updateRoutePreview();
+    }
     renderKeyframe(slot);
   };
   zone.appendChild(clr);
@@ -839,13 +1362,13 @@ $("firstFrameZone").onclick = () => $("firstFrameInput").click();
 $("lastFrameZone").onclick = () => $("lastFrameInput").click();
 $("firstFrameInput").onchange = async (e) => {
   if (!e.target.files[0]) return;
-  try { state.firstFrame = await uploadFile(e.target.files[0], "image"); renderKeyframe("first"); }
+  try { state.firstFrame = await uploadFile(e.target.files[0], "image", "fl2va"); renderKeyframe("first"); }
   catch (err) { showToast(err.message); }
   e.target.value = "";
 };
 $("lastFrameInput").onchange = async (e) => {
   if (!e.target.files[0]) return;
-  try { state.lastFrame = await uploadFile(e.target.files[0], "image"); renderKeyframe("last"); }
+  try { state.lastFrame = await uploadFile(e.target.files[0], "image", "fl2va"); renderKeyframe("last"); }
   catch (err) { showToast(err.message); }
   e.target.value = "";
 };
@@ -889,6 +1412,10 @@ function renderReferences() {
     };
     row.querySelector('[data-act="del"]').onclick = () => {
       state.references.splice(idx, 1);
+      if (!state.references.length) {
+        state.ref2vaSlot = null;
+        updateRoutePreview();
+      }
       renderReferences();
     };
     list.appendChild(row);
@@ -902,7 +1429,7 @@ for (const [inputId, kind] of [["refImgInput","image"],["refVidInput","video"],[
   $(inputId).onchange = async (e) => {
     if (!e.target.files[0]) return;
     try {
-      const asset = await uploadFile(e.target.files[0], kind);
+      const asset = await uploadFile(e.target.files[0], kind, "ref2va");
       state.references.push(asset);
       renderReferences();
     } catch (err) { showToast(err.message); }
@@ -937,6 +1464,9 @@ document.querySelectorAll("[data-mfps]").forEach((btn) => {
     state.modalFps = Number(btn.dataset.mfps);
   };
 });
+$("modalSharpRange").oninput = (e) => {
+  $("modalSharpVal").textContent = Number(e.target.value).toFixed(1);
+};
 
 $("confirmEnhanceBtn").onclick = async () => {
   if (!state.modalTarget) return;
@@ -946,16 +1476,20 @@ $("confirmEnhanceBtn").onclick = async () => {
     post_res: state.modalRes,
     post_fps: state.modalFps,
     sr_model: $("modalSrModel").value,
-    vfi_model: $("modalVfiModel").value
+    vfi_model: $("modalVfiModel").value,
+    sharpness: Number($("modalSharpRange").value),
+    color_correction: $("modalColorCorr").value
   };
   $("confirmEnhanceBtn").disabled = true;
   try {
-    await apiFetch("/api/enhance", {
+    const targetSlot = state.modalTarget.slot || null;
+    await nodeFetch(targetSlot, "/api/enhance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    showToast(`已提交二采增强任务（${state.modalRes.toUpperCase()} @ ${state.modalFps}FPS）`);
+    const slotTxt = targetSlot ? ` · ${slotShortLabel(targetSlot)}` : "";
+    showToast(`已提交增强任务（${$("modalSrModel").value} · ${state.modalRes.toUpperCase()} @ ${state.modalFps}FPS${slotTxt}）`);
     closeEnhanceModal();
     await refreshAll();
   } catch (e) {
@@ -965,13 +1499,288 @@ $("confirmEnhanceBtn").onclick = async () => {
   }
 };
 
+/* Standalone Enhance-Only Sidebar Controls */
+$("soloVideoZone").onclick = () => $("soloVideoInput").click();
+$("soloVideoInput").onchange = async (e) => {
+  if (!e.target.files[0]) return;
+  try {
+    state.soloVideo = await uploadFile(e.target.files[0], "video", "enhance");
+    $("soloVideoContent").innerHTML = `<div style="font-size:20px;">🎞️</div><div style="font-weight:700;margin-top:4px;">${state.soloVideo.filename}</div><div class="section-hint">${(state.soloVideo.size_bytes/1048576).toFixed(1)} MB · 已就绪（点击可更换）</div>`;
+  } catch (err) { showToast(err.message); }
+  e.target.value = "";
+};
+document.querySelectorAll("[data-sres]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-sres]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.soloRes = btn.dataset.sres;
+  };
+});
+document.querySelectorAll("[data-sfps]").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("[data-sfps]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.soloFps = Number(btn.dataset.sfps);
+  };
+});
+$("soloSharpRange").oninput = (e) => {
+  $("soloSharpVal").textContent = Number(e.target.value).toFixed(1);
+};
+$("soloEnhanceBtn").onclick = async () => {
+  if (!state.soloVideo) { showToast("请先点击上方上传要超分/插帧的视频文件"); return; }
+  $("soloEnhanceBtn").disabled = true;
+  try {
+    const targetSlot = state.soloVideo._slot || null;
+    await nodeFetch(targetSlot, "/api/enhance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_asset_id: state.soloVideo.id,
+        post_res: state.soloRes,
+        post_fps: state.soloFps,
+        sr_model: $("soloSrModel").value,
+        vfi_model: $("soloVfiModel").value,
+        sharpness: Number($("soloSharpRange").value),
+        color_correction: $("soloColorCorr").value
+      })
+    });
+    showToast(`已提交独立超分任务（${$("soloSrModel").value} · ${state.soloRes.toUpperCase()} @ ${state.soloFps}FPS）`);
+    await refreshAll();
+  } catch (e) {
+    showToast(`提交失败：${e.message}`, 4500);
+  } finally {
+    $("soloEnhanceBtn").disabled = false;
+  }
+};
+
+/* Live-Variable API Usage Guide (Inline Workbench Card + Modal) */
+function getActiveBaseUrl() {
+  const manual = $("apiBaseUrlInput") ? $("apiBaseUrlInput").value.trim() : "";
+  if (state.apiBaseUrlManual && manual) return manual.replace(/\/+$/, "");
+  const bound = (state.apiInfo && state.apiInfo.base_url)
+    || (state.clusterMode ? getSlotDirectUrl("slot-a") : "")
+    || window.location.origin;
+  return bound.replace(/\/+$/, "");
+}
+
+function getDisplayToken() {
+  const realTok = (state.apiInfo && state.apiInfo.token) || state.token || "<STUDIO_TOKEN>";
+  return state.apiTokenVisible ? realTok : "<STUDIO_TOKEN>";
+}
+
+function buildApiComboSnippet(combo, base, tok, user) {
+  const encUser = user || "default";
+  if (combo === "h3_only") {
+    return `# [组合 ①] 纯 MiniMax-H3 原生生成（768p @ 24FPS + 32kHz 立体声，对齐官方 Schema）
+BASE_URL="${base}"
+TOKEN="${tok}"
+USER="${encUser}"
+
+# 1) 提交生成任务（支持文生 t2va；加 first_frame_image / last_frame_image 自动走首尾帧 fl2va）
+curl -X POST "\${BASE_URL}/v1/video_generation" \\
+  -H "Authorization: Bearer \${TOKEN}" \\
+  -H "X-Studio-User: \${USER}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "MiniMax-H3",
+    "prompt": "电影级 35mm 镜头，雨夜霓虹东京街头，镜头平滑推进。Audio: 细雨滴答与轻柔弦乐。",
+    "duration": 5,
+    "resolution": "768P",
+    "aspect_ratio": "16:9",
+    "fps": 24,
+    "steps": 30
+  }'
+
+# 2) 官方格式轮询状态（返回 status=Success 与 file_id） -> 3) 取回下载链接并下载
+curl -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" "\${BASE_URL}/v1/query/video_generation?task_id=<TASK_ID>"
+curl -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" "\${BASE_URL}/v1/files/retrieve?file_id=<FILE_ID>"
+curl -L -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" "\${BASE_URL}/v1/files/<FILE_ID>/content" -o h3_native.mp4`;
+  }
+  if (combo === "h3_combo") {
+    return `# [组合 ②] H3 生成 + 超分 + 插帧一条龙（也可设 vfi_model:"none" 只超分，或 sr_model:"none" 只插帧）
+BASE_URL="${base}"
+TOKEN="${tok}"
+USER="${encUser}"
+
+curl -X POST "\${BASE_URL}/v1/video_generation" \\
+  -H "Authorization: Bearer \${TOKEN}" \\
+  -H "X-Studio-User: \${USER}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "MiniMax-H3",
+    "prompt": "电影级写实特写，晨光洒进玻璃幕墙...",
+    "duration": 10,
+    "resolution": "1440P",
+    "fps": 60,
+    "postprocess": {
+      "target_resolution": "1440p",
+      "target_fps": 60,
+      "sr_model": "seedvr2_7b",
+      "vfi_model": "rife",
+      "sharpness": 1.2,
+      "color_correction": "lab"
+    }
+  }'
+
+# 或使用本地零依赖 Python CLI 一键完成生成+轮询+下载：
+python studio/client_example.py --base-url "\${BASE_URL}" --token "\${TOKEN}" --user "\${USER}" generate \\
+  --prompt "电影级写实特写..." --duration 10 --resolution 1440P --fps 60 --sr-model seedvr2_7b --out h3_2k60.mp4`;
+  }
+  if (combo === "sr_only") {
+    return `# [组合 ③] 仅扩散超分（不插帧，保留源视频原始帧率与立体声音轨）
+BASE_URL="${base}"
+TOKEN="${tok}"
+USER="${encUser}"
+
+# 1) 上传本地视频获取 file_id（也可直接填已完成 H3 任务的 task_id，或用 input_url）
+curl -X POST "\${BASE_URL}/v1/enhance/upload" \\
+  -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" -F "file=@raw.mp4"
+
+# 2) 提交纯超分任务（vfi_model="none" 且 target_fps=0；sr_model 可选 seedvr2_7b / seedvr2_3b / flashvsr_plus / flashvsr_turbo / realesrgan_x2）
+curl -X POST "\${BASE_URL}/v1/enhance/tasks" \\
+  -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" -H "Content-Type: application/json" \\
+  -d '{
+    "input_file_id": "<FILE_ID>",
+    "sr_model": "seedvr2_7b",
+    "target_resolution": "1440p",
+    "vfi_model": "none",
+    "target_fps": 0,
+    "sharpness": 1.2,
+    "color_correction": "lab"
+  }'
+
+# 3) 查进度 & 下载成品
+curl -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" "\${BASE_URL}/v1/enhance/tasks/<TASK_ID>"
+curl -L -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" "\${BASE_URL}/v1/enhance/tasks/<TASK_ID>/download" -o sr_only_2k.mp4`;
+  }
+  if (combo === "vfi_only") {
+    return `# [组合 ④] 仅 AI 光流插帧（不超分，保持源分辨率，24/30 -> 60 FPS）
+BASE_URL="${base}"
+TOKEN="${tok}"
+USER="${encUser}"
+
+curl -X POST "\${BASE_URL}/v1/enhance/tasks" \\
+  -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" -H "Content-Type: application/json" \\
+  -d '{
+    "input_file_id": "<FILE_ID>",
+    "sr_model": "none",
+    "target_resolution": "native",
+    "vfi_model": "rife",
+    "target_fps": 60
+  }'
+
+# 本地 Python CLI 一键纯插帧：
+python studio/client_example.py --base-url "\${BASE_URL}" --token "\${TOKEN}" --user "\${USER}" enhance \\
+  --input raw.mp4 --sr-model none --target-res native --vfi-model rife --target-fps 60 --out rife_60fps.mp4`;
+  }
+  return `# [组合 ⑤] 星光级扩散超分 + RIFE 60FPS 插帧组合（2K / 4K 丝滑成片）
+BASE_URL="${base}"
+TOKEN="${tok}"
+USER="${encUser}"
+
+curl -X POST "\${BASE_URL}/v1/enhance/tasks" \\
+  -H "Authorization: Bearer \${TOKEN}" -H "X-Studio-User: \${USER}" -H "Content-Type: application/json" \\
+  -d '{
+    "input_file_id": "<FILE_ID>",
+    "sr_model": "seedvr2_7b",
+    "target_resolution": "1440p",
+    "vfi_model": "rife",
+    "target_fps": 60,
+    "sharpness": 1.0,
+    "color_correction": "lab"
+  }'
+
+# 本地 Python CLI 一键上传 + 轮询 + 下载（把 seedvr2_7b 换成 flashvsr_plus 即切极速流式 4K）：
+python studio/client_example.py --base-url "\${BASE_URL}" --token "\${TOKEN}" --user "\${USER}" enhance \\
+  --input raw.mp4 --sr-model seedvr2_7b --target-res 1440p --vfi-model rife --target-fps 60 --out enhanced_2k60.mp4`;
+}
+
+function syncApiGuide() {
+  const base = getActiveBaseUrl();
+  const realTok = (state.apiInfo && state.apiInfo.token) || "";
+  const user = state.username || (state.apiInfo && state.apiInfo.user) || "default";
+
+  if ($("apiBaseUrlInput") && !state.apiBaseUrlManual) {
+    $("apiBaseUrlInput").value = base;
+  }
+  if ($("apiTokenPreview")) {
+    const shownTok = state.apiTokenVisible ? (realTok || "--") : (realTok ? `${realTok.slice(0, 6)}••••••${realTok.slice(-4)}` : "--");
+    $("apiTokenPreview").value = `${shownTok}  |  User: ${user}`;
+  }
+  if ($("inlineDocsLink")) $("inlineDocsLink").href = `${base}/docs`;
+  if ($("apiDocsLink")) {
+    $("apiDocsLink").href = `${base}/docs`;
+    $("apiDocsLink").textContent = `${base}/docs`;
+  }
+
+  // If enhance-only mode, switch default combo away from H3 tabs
+  if (state.studioMode === "enhance-only" && (state.apiCombo === "h3_only" || state.apiCombo === "h3_combo")) {
+    state.apiCombo = "sr_vfi";
+  }
+  document.querySelectorAll("[data-apicombo]").forEach((btn) => {
+    const isH3Tab = btn.dataset.apicombo === "h3_only" || btn.dataset.apicombo === "h3_combo";
+    btn.classList.toggle("hidden", state.studioMode === "enhance-only" && isH3Tab);
+    btn.classList.toggle("accent", btn.dataset.apicombo === state.apiCombo);
+  });
+
+  const tokForCode = getDisplayToken();
+  if ($("inlineApiCode")) {
+    $("inlineApiCode").textContent = buildApiComboSnippet(state.apiCombo, base, tokForCode, user);
+  }
+  if ($("apiH3Block")) $("apiH3Block").classList.toggle("hidden", state.studioMode === "enhance-only");
+  if ($("apiH3Snippet")) $("apiH3Snippet").textContent = buildApiComboSnippet("h3_combo", base, tokForCode, user);
+  if ($("apiEnhanceSnippet")) $("apiEnhanceSnippet").textContent = buildApiComboSnippet("sr_vfi", base, tokForCode, user);
+}
+
+document.querySelectorAll("[data-apicombo]").forEach((btn) => {
+  btn.onclick = () => {
+    state.apiCombo = btn.dataset.apicombo;
+    syncApiGuide();
+  };
+});
+$("apiBaseUrlInput").oninput = () => {
+  state.apiBaseUrlManual = true;
+  syncApiGuide();
+};
+$("toggleApiTokenBtn").onclick = () => {
+  state.apiTokenVisible = !state.apiTokenVisible;
+  $("toggleApiTokenBtn").textContent = state.apiTokenVisible ? "隐藏" : "显示";
+  syncApiGuide();
+};
+$("toggleApiGuideBtn").onclick = () => {
+  const hidden = $("apiGuideBody").classList.toggle("hidden");
+  $("toggleApiGuideBtn").textContent = hidden ? "展开说明" : "收起说明";
+};
+$("copyInlineApiBtn").onclick = async () => {
+  const base = getActiveBaseUrl();
+  const realTok = (state.apiInfo && state.apiInfo.token) || "<STUDIO_TOKEN>";
+  const user = state.username || "default";
+  const txt = buildApiComboSnippet(state.apiCombo, base, realTok, user);
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast("已复制当前 API 命令（已自动填入实时绑定网址、TOKEN 与用户名）");
+  } catch {
+    showToast("请手动选中代码块复制");
+  }
+};
+$("openApiModalBtn").onclick = () => { syncApiGuide(); $("apiModal").classList.remove("hidden"); };
+$("closeApiModal").onclick = () => $("apiModal").classList.add("hidden");
+$("copyApiSnippetsBtn").onclick = async () => {
+  const base = getActiveBaseUrl();
+  const realTok = (state.apiInfo && state.apiInfo.token) || "<STUDIO_TOKEN>";
+  const user = state.username || "default";
+  const txt = `${buildApiComboSnippet("h3_combo", base, realTok, user)}\n\n${buildApiComboSnippet("sr_vfi", base, realTok, user)}`;
+  try { await navigator.clipboard.writeText(txt); showToast("已复制完整 API 示例（含实时绑定网址与鉴权头）"); }
+  catch { showToast("请手动选中复制"); }
+};
+
 /* Upload External Video for Enhancement */
 $("extEnhanceBtn").onclick = () => $("extEnhanceInput").click();
 $("extEnhanceInput").onchange = async (e) => {
   if (!e.target.files[0]) return;
   try {
-    const asset = await uploadFile(e.target.files[0], "video");
-    openEnhanceModal({ type: "asset", id: asset.id, label: asset.filename });
+    const asset = await uploadFile(e.target.files[0], "video", "enhance");
+    openEnhanceModal({ type: "asset", id: asset.id, label: asset.filename, slot: asset._slot || null });
   } catch (err) { showToast(err.message); }
   e.target.value = "";
 };
@@ -979,7 +1788,8 @@ $("extEnhanceInput").onchange = async (e) => {
 /* Model Switch Buttons */
 async function triggerModelSwitch(family) {
   try {
-    const res = await apiFetch("/api/model/switch", {
+    const targetSlot = state.clusterMode ? (getOnlineSlots()[0]?.slot || null) : null;
+    const res = await nodeFetch(targetSlot, "/api/model/switch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ family })
@@ -1017,12 +1827,30 @@ $("generateBtn").onclick = async () => {
 
   $("generateBtn").disabled = true;
   try {
-    const res = await apiFetch("/api/generate", {
+    let targetSlot = null;
+    let routeNote = "";
+    if (state.clusterMode) {
+      if (state.mode === "fl2va" && (state.firstFrame || state.lastFrame) && state.fl2vaSlot) {
+        targetSlot = state.fl2vaSlot;
+        routeNote = `直连 ${slotShortLabel(targetSlot)}（首尾帧所在卡）`;
+      } else if (state.mode === "ref2va" && state.references.length > 0 && state.ref2vaSlot) {
+        targetSlot = state.ref2vaSlot;
+        routeNote = `直连 ${slotShortLabel(targetSlot)}（参考素材所在卡）`;
+      } else if (state.slotOverride && state.slotOverride !== "auto" && state.clusterSlots[state.slotOverride]?.online) {
+        targetSlot = state.slotOverride;
+        routeNote = `手动指定 ${slotShortLabel(targetSlot)}`;
+      } else {
+        const pick = await pickRouteFromPortal(state.mode);
+        targetSlot = pick.slot;
+        routeNote = `${slotShortLabel(pick.slot)} · ${pick.reason || "自动亲和路由"}`;
+      }
+    }
+    const res = await nodeFetch(targetSlot, "/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    showToast(`已提交批次 ${res.batch_id}（共 ${res.count} 抽）进入生成队列`);
+    showToast(`已提交批次 ${res.batch_id}（共 ${res.count} 抽）${routeNote ? ` → ${routeNote}` : "进入生成队列"}`, 4000);
     await refreshAll();
   } catch (e) {
     showToast(`提交失败：${e.message}`, 4500);
@@ -1067,15 +1895,19 @@ function updateJobCard(card, job) {
 
   const media = card.querySelector(".job-media");
   if (job.status === "completed") {
-    if (prevStatus !== "completed") {
-      media.innerHTML = `<video controls playsinline preload="metadata" src="/api/jobs/${job.id}/video"></video>`;
+    const videoUrl = nodeMediaUrl(job._direct_url || job._slot, `/api/jobs/${job.id}/video`);
+    if (prevStatus !== "completed" || card.dataset.videoSrc !== videoUrl) {
+      card.dataset.videoSrc = videoUrl;
+      media.innerHTML = `<video controls playsinline preload="metadata" src="${videoUrl}"></video>`;
     }
   } else if (job.status === "failed" || job.status === "cancelled") {
+    card.dataset.videoSrc = "";
     media.innerHTML = `
       <div style="font-size:24px;">${job.status === "failed" ? "⚠️" : "⏹️"}</div>
       <div style="font-size:13px; color:#fca5a5; max-width:90%; word-break:break-word;">${job.stage_message || job.error || job.status}</div>
     `;
   } else {
+    card.dataset.videoSrc = "";
     media.innerHTML = `
       <div style="font-size:13px; font-weight:600; color:#c7d2fe;">${job.stage_message || "处理中..."}</div>
       <div class="progress-wrap">
@@ -1093,9 +1925,15 @@ function updateJobCard(card, job) {
   }[job.status] || job.status;
 
   const fpsVal = Math.round(job.fps || 24);
+  const srTag = (job.mode === "enhance" || job.post_res !== "native") && job.sr_model ? `<span class="badge uhd">${job.sr_model}</span>` : "";
+  const slotTag = state.clusterMode && job._slot
+    ? `<span class="badge ${job._slot === 'slot-a' ? 'slot-a' : 'slot-b'}" title="${job._node_id || job._slot}">${slotShortLabel(job._slot)}</span>`
+    : "";
   card.querySelector(".job-meta").innerHTML = `
+    ${slotTag}
     <span class="badge ${statusClass}">${statusText}</span>
     <span class="badge ${job.mode === 'enhance' ? 'uhd' : ''}">${modeLabel}</span>
+    ${srTag}
     <span class="badge ${isEnhanced ? 'uhd' : ''}">${job.width}×${job.height} · ${fpsVal}FPS</span>
     ${job.mode !== "enhance" ? `<span class="badge">抽卡 ${job.card_index}/${job.batch_size}</span>` : ""}
     ${job.steps ? `<span class="badge">${job.duration} · ${job.steps}步</span>` : ""}
@@ -1108,12 +1946,16 @@ function updateJobCard(card, job) {
 
   const actions = card.querySelector(".job-actions");
   actions.innerHTML = "";
+  const jobTarget = job._direct_url || job._slot || null;
+  const slotDriveMounted = state.clusterMode && job._slot
+    ? Boolean(state.slotDetails[job._slot]?.system?.drive_mounted)
+    : state.driveMounted;
 
   if (job.status === "completed") {
     const dl = document.createElement("a");
     dl.className = "btn-sm accent";
     dl.style.textDecoration = "none";
-    dl.href = `/api/jobs/${job.id}/download`;
+    dl.href = nodeMediaUrl(jobTarget, `/api/jobs/${job.id}/download`);
     dl.download = job.output_filename || `${job.id}.mp4`;
     dl.textContent = "下载到本地";
     actions.appendChild(dl);
@@ -1121,12 +1963,12 @@ function updateJobCard(card, job) {
     const drv = document.createElement("button");
     drv.className = job.saved_to_drive ? "btn-sm success" : "btn-sm";
     drv.textContent = job.saved_to_drive ? "已存 Drive ✓" : "存到 Google Drive";
-    drv.disabled = !state.driveMounted && !job.saved_to_drive;
+    drv.disabled = !slotDriveMounted && !job.saved_to_drive;
     drv.onclick = async () => {
       drv.disabled = true;
       drv.textContent = "正在存云盘...";
       try {
-        await apiFetch(`/api/jobs/${job.id}/save-drive`, { method: "POST" });
+        await nodeFetch(jobTarget, `/api/jobs/${job.id}/save-drive`, { method: "POST" });
         showToast("已保存到 Google Drive /MyDrive/MiniMax-H3-outputs/");
         refreshAll();
       } catch (e) {
@@ -1143,17 +1985,29 @@ function updateJobCard(card, job) {
     enhBtn.onclick = () => openEnhanceModal({
       type: "job",
       id: job.id,
-      label: `${job.id} (${job.width}×${job.height} @ ${fpsVal}FPS)`
+      slot: job._slot || null,
+      label: `${job.id} (${job.width}×${job.height} @ ${fpsVal}FPS${job._slot ? ` · ${slotShortLabel(job._slot)}` : ""})`
     });
     actions.appendChild(enhBtn);
 
     const editBtn = document.createElement("button");
     editBtn.className = "btn-sm";
     editBtn.textContent = "以此视频编辑";
+    if (state.studioMode === "enhance-only") editBtn.classList.add("hidden");
     editBtn.onclick = async () => {
       try {
-        const asset = await apiFetch(`/api/jobs/${job.id}/promote-asset`, { method: "POST" });
+        const asset = await nodeFetch(jobTarget, `/api/jobs/${job.id}/promote-asset`, { method: "POST" });
         document.querySelector('.mode-tab[data-mode="ref2va"]').click();
+        if (state.clusterMode && job._slot) {
+          if (state.ref2vaSlot && state.ref2vaSlot !== job._slot && state.references.length > 0) {
+            state.references = [];
+            showToast(`已切换参考槽位至 ${slotShortLabel(job._slot)}（已清空另一张卡的旧参考以避免跨卡引用）`, 4200);
+          }
+          state.ref2vaSlot = job._slot;
+          asset._slot = job._slot;
+          if (asset.preview_url) asset.preview_url = nodeMediaUrl(jobTarget, asset.preview_url);
+          updateRoutePreview();
+        }
         state.references.push(asset);
         renderReferences();
         showToast(`已将 ${asset.filename} 加入参考素材区`);
@@ -1165,7 +2019,7 @@ function updateJobCard(card, job) {
     cancelBtn.className = "btn-sm danger";
     cancelBtn.textContent = "取消任务";
     cancelBtn.onclick = async () => {
-      try { await apiFetch(`/api/jobs/${job.id}/cancel`, { method: "POST" }); refreshAll(); }
+      try { await nodeFetch(jobTarget, `/api/jobs/${job.id}/cancel`, { method: "POST" }); refreshAll(); }
       catch (e) { showToast(e.message); }
     };
     actions.appendChild(cancelBtn);
@@ -1199,7 +2053,7 @@ function updateJobCard(card, job) {
     delBtn.className = "btn-sm danger";
     delBtn.textContent = "删除";
     delBtn.onclick = async () => {
-      try { await apiFetch(`/api/jobs/${job.id}`, { method: "DELETE" }); refreshAll(); }
+      try { await nodeFetch(jobTarget, `/api/jobs/${job.id}`, { method: "DELETE" }); refreshAll(); }
       catch (e) { showToast(e.message); }
     };
     actions.appendChild(delBtn);
@@ -1244,15 +2098,219 @@ function renderJobs() {
   });
 }
 
+let pollErrorCount = 0;
+let migrationRedirecting = false;
+
+function _jobStatusPriority(st) {
+  if (["running", "enhancing", "encoding", "preparing"].includes(st)) return 5;
+  if (st === "completed") return 4;
+  if (st === "queued") return 3;
+  if (st === "failed") return 2;
+  return 1; // cancelled
+}
+
+async function refreshClusterAll() {
+  const onlineBefore = getOnlineSlots();
+  await refreshClusterStatus(onlineBefore.length === 0);
+  const online = getOnlineSlots();
+
+  if (!online.length) {
+    $("modelDot").className = "dot amber";
+    $("modelBadge").textContent = "双卡集群: 等待节点上线...";
+    $("modelStatusSub").textContent = "阿里云控制面在线，正在自动等待 Colab G4 节点拉起（拉起后自动直连，无需刷新页面）";
+    $("gpuPill").textContent = "GPU: 待机中";
+    $("ramPill").textContent = "RAM: --";
+    $("diskPill").textContent = "磁盘: --";
+    $("driveDot").className = "dot";
+    $("driveBadge").textContent = "Drive: --";
+    renderClusterBar();
+    updateRoutePreview();
+    return;
+  }
+
+  // Fan out direct browser <-> Colab polling (zero Aliyun media/data traffic!)
+  const results = await Promise.allSettled(
+    online.map(async (s) => {
+      const [st, jb] = await Promise.all([
+        nodeFetch(s.direct_url, "/api/status"),
+        nodeFetch(s.direct_url, "/api/jobs")
+      ]);
+      return { slot: s.slot, direct_url: s.direct_url, node_id: s.node_id, st, jb };
+    })
+  );
+
+  let anySuccess = false;
+  let needClusterRefresh = false;
+  const mergedMap = new Map();
+  let totalMyRun = 0, totalMyQ = 0, totalOtherBusy = 0;
+  let totalQFl = 0, totalQRef = 0, totalQEnh = 0, totalSaved = 0;
+  let totalVramUsed = 0, totalVramCap = 0;
+  let totalRamUsed = 0, totalRamCap = 0;
+  let minDiskFree = null;
+  let driveOkCount = 0, driveBackupTotal = 0;
+  let primaryApiInfo = null;
+  const loadedSummary = [];
+
+  for (const r of results) {
+    if (r.status !== "fulfilled") {
+      needClusterRefresh = true;
+      continue;
+    }
+    anySuccess = true;
+    const { slot, direct_url, node_id, st, jb } = r.value;
+    state.slotDetails[slot] = st;
+    const sys = st.system || {};
+    if (sys.migrated_url) needClusterRefresh = true;
+    if (!primaryApiInfo || slot === "slot-a") primaryApiInfo = st.api_info || null;
+
+    if (st.user) {
+      state.username = st.user;
+      $("userBadge").textContent = st.user;
+    }
+    totalMyRun += Number(sys.my_running_jobs || 0);
+    totalMyQ += Number(sys.my_queued_jobs || 0);
+    const slotOther = Math.max(0, (Number(sys.running_jobs || 0) + Number(sys.queued_jobs || 0)) - (Number(sys.my_running_jobs || 0) + Number(sys.my_queued_jobs || 0)));
+    totalOtherBusy += slotOther;
+    totalQFl += Number(sys.queued_fl2va || 0);
+    totalQRef += Number(sys.queued_ref2va || 0);
+    totalQEnh += Number(sys.queued_enhance || 0);
+    totalSaved += Number(sys.switches_saved || 0);
+    totalVramUsed += Number(sys.vram_used_gb || 0);
+    totalVramCap += Number(sys.vram_total_gb || 0);
+    totalRamUsed += Number(sys.ram_used_gb || 0);
+    totalRamCap += Number(sys.ram_total_gb || 0);
+    if (typeof sys.disk_free_gb === "number") {
+      minDiskFree = minDiskFree === null ? sys.disk_free_gb : Math.min(minDiskFree, sys.disk_free_gb);
+    }
+    if (sys.drive_mounted) driveOkCount += 1;
+    driveBackupTotal += Number(sys.drive_backup_count || 0);
+    loadedSummary.push(`${slotShortLabel(slot)}:${(sys.loaded_family || sys.model_state || "?").toUpperCase()}`);
+
+    for (const j of (jb.jobs || [])) {
+      const tagged = { ...j, _slot: slot, _node_id: sys.node_id || node_id || slot, _direct_url: direct_url };
+      const prev = mergedMap.get(j.id);
+      if (!prev) {
+        mergedMap.set(j.id, tagged);
+      } else {
+        const pNew = _jobStatusPriority(tagged.status);
+        const pOld = _jobStatusPriority(prev.status);
+        if (pNew > pOld || (pNew === pOld && Number(tagged.created_at || 0) > Number(prev.created_at || 0))) {
+          mergedMap.set(j.id, tagged);
+        }
+      }
+    }
+  }
+
+  if (needClusterRefresh) {
+    refreshClusterStatus(true);
+  }
+  if (!anySuccess) {
+    renderClusterBar();
+    updateRoutePreview();
+    return;
+  }
+
+  state.apiInfo = primaryApiInfo;
+  state.studioMode = "full";
+  $("fullSidebar").classList.remove("hidden");
+  $("enhanceOnlySidebar").classList.add("hidden");
+  // Hide manual model-switch buttons when 2+ dedicated cards are online to preserve slot affinity
+  const multiOnline = online.length >= 2;
+  $("preloadFlBtn").classList.toggle("hidden", multiOnline);
+  $("preloadRefBtn").classList.toggle("hidden", multiOnline);
+  $("brandBadge").textContent = "H3";
+  $("brandTitle").textContent = online.length >= 2
+    ? "MiniMax-H3 双卡 G4 直连工作台"
+    : "MiniMax-H3 & Diffusion VSR Studio";
+  state.driveMounted = driveOkCount > 0;
+
+  state.jobs = Array.from(mergedMap.values()).sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+  syncApiGuide();
+
+  const totalSlots = Math.max(Object.keys(state.clusterSlots).length, online.length);
+  $("modelDot").className = "dot " + (online.length >= 2 ? "green" : "amber");
+  $("modelBadge").textContent = `集群 ${online.length}/${totalSlots} 在线 (${loadedSummary.join(" · ")})`;
+  $("modelStatusSub").textContent = multiOnline
+    ? "双卡亲和常驻 + 空闲溢出调度已启用 · 媒体上传与成品下载 100% 直连 Colab 隧道（阿里云零媒体流量）"
+    : "单卡在线运行中，第二张 G4 (Ref2VA 主力) 拉起后将自动接管分流并同步队列";
+
+  $("gpuPill").textContent = `双卡 GPU ×${online.length} (${totalVramUsed.toFixed(1)}/${totalVramCap.toFixed(0)} GB)`;
+  $("ramPill").textContent = totalRamCap ? `集群 RAM: ${totalRamUsed.toFixed(0)}/${totalRamCap.toFixed(0)}G` : "RAM: --";
+  $("diskPill").textContent = minDiskFree !== null ? `最低磁盘可用: ${minDiskFree.toFixed(1)} GB` : "磁盘: --";
+  $("driveDot").className = "dot " + (driveOkCount > 0 ? "green" : "");
+  $("driveBadge").textContent = driveOkCount > 0
+    ? (driveBackupTotal > 0 ? `Drive: ${driveOkCount}卡自动备份 (${driveBackupTotal})` : `Drive: ${driveOkCount}卡已挂载`)
+    : "Drive: 未挂载";
+
+  const qParts = [];
+  if (totalQFl) qParts.push(`文/首尾帧 ${totalQFl}`);
+  if (totalQRef) qParts.push(`Ref ${totalQRef}`);
+  if (totalQEnh) qParts.push(`超分 ${totalQEnh}`);
+  const schedExtra = qParts.length ? `（双卡队列分布：${qParts.join(" / ")}）` : "";
+  const savedExtra = totalSaved ? ` · 已省热切 ${totalSaved} 次` : "";
+  $("queueSummary").textContent =
+    `我的任务：运行中 ${totalMyRun} · 排队中 ${totalMyQ} · 专属记录 ${state.jobs.length}`
+    + (totalOtherBusy > 0 ? ` ｜ 集群另有 ${totalOtherBusy} 个任务${schedExtra}` : schedExtra)
+    + savedExtra;
+
+  renderClusterBar();
+  updateRoutePreview();
+  renderJobs();
+}
+
 async function refreshAll() {
   if (!state.authenticated) return;
+  if (state.clusterMode) {
+    try { await refreshClusterAll(); } catch (e) { console.warn("cluster poll error:", e); }
+    return;
+  }
   try {
     const [st, jb] = await Promise.all([apiFetch("/api/status"), apiFetch("/api/jobs")]);
+    pollErrorCount = 0;
     const sys = st.system;
+    state.apiInfo = st.api_info || null;
+    if (sys.portal_url) {
+      try { localStorage.setItem("h3_studio_portal_url", sys.portal_url); } catch (_) {}
+    }
+    if (st.user) {
+      state.username = st.user;
+      $("userBadge").textContent = st.user;
+    }
+
+    // Seamless zero-downtime auto-teleport when this G4 node completes 20h Blue->Green migration
+    if (sys.migrated_url && !migrationRedirecting) {
+      migrationRedirecting = true;
+      const tok = (state.apiInfo && state.apiInfo.token) ? state.apiInfo.token : "";
+      const target = `${sys.migrated_url.replace(/\/+$/, "")}/?token=${encodeURIComponent(tok)}&user=${encodeURIComponent(state.username || "")}`;
+      $("modelStatusSub").textContent = "节点已无感热迁移至全新 G4，2 秒后自动无损跳转（保留您的全部成片与排队任务）...";
+      showToast("正在无感切换至全新 G4 节点，即将自动跳转...", "info");
+      setTimeout(() => { window.location.href = target; }, 1800);
+      return;
+    }
+
+    state.studioMode = sys.studio_mode || "full";
+    const isEnhanceOnly = state.studioMode === "enhance-only";
+    $("fullSidebar").classList.toggle("hidden", isEnhanceOnly);
+    $("enhanceOnlySidebar").classList.toggle("hidden", !isEnhanceOnly);
+    $("preloadFlBtn").classList.toggle("hidden", isEnhanceOnly);
+    $("preloadRefBtn").classList.toggle("hidden", isEnhanceOnly);
+    $("brandBadge").textContent = isEnhanceOnly ? "VSR" : "H3";
+    $("brandTitle").textContent = isEnhanceOnly
+      ? "Diffusion VSR & RIFE 60FPS 独立超分插帧工作台"
+      : "MiniMax-H3 & Diffusion VSR Studio";
     state.driveMounted = Boolean(sys.drive_mounted);
     state.jobs = jb.jobs || [];
+    syncApiGuide();
 
-    $("modelStatusSub").textContent = sys.model_status_msg || "";
+    let statusNote = sys.model_status_msg || "";
+    if (sys.draining) {
+      statusNote = "🔄 节点运行将满 20h，正在后台同步新 G4 准备无感热迁移（当前任务不受影响）";
+    } else if (sys.ref_prefetch_state === "downloading") {
+      statusNote += " · 后台预缓存 Ref2VA 权重中";
+    } else if (sys.ref_prefetch_state === "ready" && sys.loaded_family === "fl2va") {
+      statusNote += " · Ref2VA 已落盘本地 NVMe（极速热切就绪）";
+    }
+    $("modelStatusSub").textContent = statusNote;
     const dot = $("modelDot");
     dot.className = "dot " + (sys.model_state === "ready" ? "green" : (sys.model_state === "error" ? "red" : "amber"));
     $("modelBadge").textContent = sys.model_state === "ready" && sys.ram_resident_summary
@@ -1266,12 +2324,38 @@ async function refreshAll() {
     $("diskPill").textContent = `磁盘可用: ${sys.disk_free_gb} GB`;
 
     $("driveDot").className = "dot " + (sys.drive_mounted ? "green" : "");
-    $("driveBadge").textContent = sys.drive_mounted ? "Drive: 已挂载" : "Drive: 未挂载";
+    const drvCnt = Number(sys.drive_backup_count || 0);
+    $("driveBadge").textContent = sys.drive_mounted
+      ? (sys.auto_backup_drive !== false ? (drvCnt > 0 ? `Drive: 自动备份中 (${drvCnt})` : "Drive: 已挂载 · 自动备份") : "Drive: 已挂载")
+      : "Drive: 未挂载";
 
-    $("queueSummary").textContent = `运行中 ${sys.running_jobs} · 排队中 ${sys.queued_jobs} · 总记录 ${state.jobs.length}`;
+    const otherBusy = Math.max(0, (sys.running_jobs + sys.queued_jobs) - ((sys.my_running_jobs || 0) + (sys.my_queued_jobs || 0)));
+    const qParts = [];
+    if (sys.queued_fl2va) qParts.push(`文/首尾帧 ${sys.queued_fl2va}`);
+    if (sys.queued_ref2va) qParts.push(`Ref ${sys.queued_ref2va}`);
+    if (sys.queued_enhance) qParts.push(`超分 ${sys.queued_enhance}`);
+    const schedExtra = qParts.length ? `（智能同族调度：${qParts.join(" / ")}）` : "";
+    const savedExtra = sys.switches_saved ? ` · 已省热切 ${sys.switches_saved} 次` : "";
+    $("queueSummary").textContent =
+      `我的任务：运行中 ${sys.my_running_jobs || 0} · 排队中 ${sys.my_queued_jobs || 0} · 专属记录 ${state.jobs.length}`
+      + (otherBusy > 0 ? ` ｜ 共享 GPU 队列另有 ${otherBusy} 个任务${schedExtra}` : schedExtra)
+      + savedExtra;
     renderJobs();
   } catch (e) {
     console.warn("poll error:", e);
+    pollErrorCount += 1;
+    // If direct tunnel died unexpectedly, bounce back to permanent portal URL for auto-recovery
+    if (pollErrorCount >= 6 && !migrationRedirecting) {
+      let portal = "";
+      try { portal = localStorage.getItem("h3_studio_portal_url") || ""; } catch (_) {}
+      if (portal && window.location.origin !== new URL(portal).origin) {
+        migrationRedirecting = true;
+        const tok = (state.apiInfo && state.apiInfo.token) ? state.apiInfo.token : "";
+        const dest = `${portal.replace(/\/+$/, "")}/?token=${encodeURIComponent(tok)}&user=${encodeURIComponent(state.username || "")}`;
+        showToast("当前隧道已断开，正在通过永久域名自动重连新节点...", "info");
+        setTimeout(() => { window.location.href = dest; }, 1200);
+      }
+    }
   }
 }
 
